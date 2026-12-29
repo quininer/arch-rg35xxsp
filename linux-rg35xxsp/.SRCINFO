@@ -1,4 +1,4 @@
-pkgbase = linux-rg35xx-sp
+pkgbase = linux-rg35xxsp
 	pkgdesc = Linux for the Anbernic RG35XX SP (Allwinner H700)
 	pkgver = 7.3.11
 	pkgrel = 1
@@ -136,11 +136,11 @@ pkgbase = linux-rg35xx-sp
 	b2sums = 5b507c26425d02245f47b40bd2a8866e73a11183e48db9e6fd1af375cd6243f76c4028473a23518b1b4a1e0bb978235b75862f7bcb6a4dc9294903ac089b537f
 	b2sums = 3adfc80d95a3a6c6e71d5aef7d5290993e3bf37daadff2497572631822e8dbdac8882e32906416a112dff3641953d7a10a3b55d3eb58d5b2a6a93857969878ae
 
-pkgname = linux-rg35xx-sp
+pkgname = linux-rg35xxsp
 	pkgdesc = The Linux for the Anbernic RG35XX SP (Allwinner H700) kernel and modules
 	depends = kmod
 
-pkgname = linux-rg35xx-sp-headers
+pkgname = linux-rg35xxsp-headers
 	pkgdesc = Headers and scripts for building modules for the Linux for the Anbernic RG35XX SP (Allwinner H700) kernel
 	depends = binutils
 	depends = glibc
@@ -153,5 +153,5 @@ pkgname = linux-rg35xx-sp-headers
 	depends = zstd
 	provides = LINUX-HEADERS
 
-pkgname = linux-rg35xx-sp-dtbs
+pkgname = linux-rg35xxsp-dtbs
 	pkgdesc = Device tree binaries for the Linux for the Anbernic RG35XX SP (Allwinner H700) kernel

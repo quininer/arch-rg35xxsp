@@ -1,4 +1,4 @@
-# linux-rg35xx-sp
+# linux-rg35xxsp
 
 Linux kernel package for the Anbernic RG35XX SP (Allwinner H700), Arch Linux ARM aarch64.
 
@@ -11,13 +11,13 @@ Linux kernel package for the Anbernic RG35XX SP (Allwinner H700), Arch Linux ARM
 
 ## Packages
 
-- `linux-rg35xx-sp` — vmlinuz (arm64 `Image.gz`) and modules in
-  `/usr/lib/modules/7.3.11-arch1-1-rg35xx-sp/`
-- `linux-rg35xx-sp-headers` — build tree for external modules
-- `linux-rg35xx-sp-dtbs` — all built device trees, including the Anbernic H700 variants
+- `linux-rg35xxsp` — vmlinuz (arm64 `Image.gz`) and modules in
+  `/usr/lib/modules/7.3.11-arch1-1-rg35xxsp/`
+- `linux-rg35xxsp-headers` — build tree for external modules
+- `linux-rg35xxsp-dtbs` — all built device trees, including the Anbernic H700 variants
 
-Firmware built into the kernel via `CONFIG_EXTRA_FIRMWARE`: the Anbernic panel
-configurations, rtl8821cs Bluetooth and rtw8821c Wi-Fi.
+Firmware (the Anbernic panel configurations, rtl8821cs Bluetooth and
+rtw8821c Wi-Fi) ships in the separate `linux-firmware-rg35xxsp` package.
 
 ## Config
 

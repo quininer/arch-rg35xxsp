@@ -1,0 +1,82 @@
+# Maintainer: quininer
+#
+# U-Boot for the Anbernic RG35XX SP (Allwinner H700), DDR4 variant.
+# Follows ROCKNIX: https://github.com/ROCKNIX/distribution/tree/next/projects/ROCKNIX/devices/H700
+
+pkgbase=u-boot-rg35xxsp
+pkgname=($pkgbase)
+pkgver=2026.01
+pkgrel=1
+pkgdesc='U-Boot for the Anbernic RG35XX SP (Allwinner H700, DDR4)'
+url='https://github.com/ROCKNIX/distribution'
+arch=(aarch64)
+license=(GPL-2.0-only)
+makedepends=(
+  bison
+  flex
+  openssl
+  python
+  python-pyelftools
+  swig
+)
+options=(
+  !debug
+  !strip
+)
+
+_atfver=2.12.0
+_atfsrc=trusted-firmware-a-${_atfver}
+_ubootsrc=u-boot-${pkgver}
+_defconfig=anbernic_rg35xx_h700_lpddr4_defconfig
+
+source=(
+  https://github.com/u-boot/u-boot/archive/v${pkgver}.tar.gz
+  https://github.com/TrustedFirmware-A/trusted-firmware-a/archive/v${_atfver}.tar.gz
+  ${_defconfig}
+  0001-Update-dram_sun50i_h616.c.patch
+  0002-sunxi-axp717-charge-only-boot.patch
+  0003-pylibfdt-python3-typemaps.patch
+)
+b2sums=('f510b957d9ff5d2fa4949101b8b5b27e33a399f57a68a893d1c93fcfd9e3cd72f7e034b98559af36317bff3eb0895ed5cea302d29ef9fd2610e4313c53865843'
+        'b2ef3413e921fef4a4511ed8e3347d5433f919947141493276505bf62cf7fd31cd8fc7b3811222196e4869cd612b1725f22ed2a9ac627bcd539006e97375da0f'
+        '5867b4d762e54795613797f127b265fa2b591b6d4c8254455049534bc099201d016989be60cc8b7d47d3a6860df6b2bdfe62e48ab54ecfc4140d38af6a227872'
+        '4adfccd6f0c1476ca6dc6649e5e1efcefa2c18921ca73ca4ecd63de30f537c902e9951d4079e71d7a7a7bc1be99e0f7bec8d59c9206b4408b6cb51d47a875d81'
+        '1155225f0d70fd325435e7c75a24355132706e48c69367aae5fa5513a519819cbef623518a40b8c6ae1d3e1190bfba46c9b6ee3bccd4c33c531903328b375e3b'
+        '844a10133d49e49c7312702ff8d68bd77c71d68d6811e95de21fa1db8261a4fbbe3660684fc546210eb584ff9f8d1ec70596b1cc6a9e93ee6b1fda3c62b84167')
+
+export KBUILD_BUILD_HOST=rg35xxsp
+export KBUILD_BUILD_USER=$pkgbase
+export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
+
+prepare() {
+  cd $_ubootsrc
+  patch -Np1 < ../0001-Update-dram_sun50i_h616.c.patch
+  patch -Np1 < ../0002-sunxi-axp717-charge-only-boot.patch
+  # u-boot's dtc copy predates the py3 typemap fixes; without this the
+  # pylibfdt wrapper does not compile against C23-defaulting compilers
+  patch -Np1 < ../0003-pylibfdt-python3-typemaps.patch
+  cp ../$_defconfig configs/
+}
+
+build() {
+  # makepkg's hardening CFLAGS (-fstack-protector-strong) leak into the
+  # bare-metal TF-A/u-boot builds, whose links carry no ssp library
+  unset CFLAGS CXXFLAGS LDFLAGS CPPFLAGS
+
+  # BL31 (ATF) is embedded into the u-boot image by binman
+  make -C $_atfsrc PLAT=sun50i_h616 CROSS_COMPILE=aarch64-linux-gnu- bl31 -j"$(nproc)"
+
+  cd $_ubootsrc
+  make ARCH=arm CROSS_COMPILE= ${_defconfig}
+  # OpenSSL 4 dropped the ENGINE API the image-signing host tools use;
+  # the stub define turns the calls into no-ops instead of link errors
+  make ARCH=arm CROSS_COMPILE= HOSTCFLAGS=-DOPENSSL_ENGINE_STUBS \
+    BL31=../$_atfsrc/build/sun50i_h616/release/bl31.bin -j"$(nproc)"
+}
+
+package() {
+  install -Dm644 $_ubootsrc/u-boot-sunxi-with-spl.bin \
+    "$pkgdir/usr/share/bootloader/u-boot-sunxi-with-spl.bin"
+}
+
+# vim:set ts=2 sts=2 sw=2 et:

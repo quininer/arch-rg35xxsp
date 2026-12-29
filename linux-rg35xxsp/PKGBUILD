@@ -4,7 +4,7 @@
 # device support (patches, config, device trees, firmware) from ROCKNIX:
 # https://github.com/ROCKNIX/distribution/tree/next/projects/ROCKNIX/devices/H700
 
-pkgbase=linux-rg35xx-sp
+pkgbase=linux-rg35xxsp
 pkgver=7.3.11
 pkgrel=1
 pkgdesc='Linux for the Anbernic RG35XX SP (Allwinner H700)'
@@ -246,10 +246,10 @@ prepare() {
 build() {
   cd $_srcname
 
-  make all
+  make all -j"$(nproc)"
 }
 
-package_linux-rg35xx-sp() {
+package_linux-rg35xxsp() {
   pkgdesc="The $pkgdesc kernel and modules"
   depends=(
     kmod
@@ -272,7 +272,7 @@ package_linux-rg35xx-sp() {
   rm "$modulesdir"/build
 }
 
-package_linux-rg35xx-sp-headers() {
+package_linux-rg35xxsp-headers() {
   pkgdesc="Headers and scripts for building modules for the $pkgdesc kernel"
   depends=(
     binutils
@@ -360,7 +360,7 @@ package_linux-rg35xx-sp-headers() {
   ln -sr "$builddir" "$pkgdir/usr/src/$pkgbase"
 }
 
-package_linux-rg35xx-sp-dtbs() {
+package_linux-rg35xxsp-dtbs() {
   pkgdesc="Device tree binaries for the $pkgdesc kernel"
 
   cd $_srcname

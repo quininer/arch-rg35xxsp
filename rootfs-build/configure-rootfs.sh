@@ -1,26 +1,38 @@
 #!/bin/bash
-# Configure a freshly built rootfs. Runs inside the build user namespace, so
-# files created here are owned by root. Usage: configure-rootfs.sh <rootfs>
+# Configure a freshly pacstrapped rootfs, Arch Wiki style. build-rootfs.sh
+# pipes this into "arch-chroot -N <rootfs> /bin/bash -s"; arch-chroot's -N
+# mode attaches proc/sys/dev/run/tmp itself, so this script only contains
+# the configuration that runs inside the chroot.
 set -eu
-R="$1"
-B="$(cd "$(dirname "$0")" && pwd)"
+echo rg35xxsp > /etc/hostname
 
-echo rg35xxsp > "$R/etc/hostname"
+# default user: gamer (uid 1000), no password. useradd -m is not used: its
+# skel copy fchowns each new file, which fails in the single-uid build
+# namespace and aborts the whole copy silently, leaving one empty file.
+# The home is created by hand until the build namespace maps more uids;
+# the image-level fixups restore the real ownership afterwards anyway.
+useradd -s /bin/bash gamer
+passwd -d gamer
+install -dm700 /home/gamer
+cp -a --no-preserve=ownership /etc/skel/. /home/gamer/
+chmod 700 /home/gamer
 
 # SD card layout: p1 = vfat boot (u-boot/kernel/dtb), p2 = ext4 root.
-# Adjust to match the final image layout.
-cat > "$R/etc/fstab" <<'EOF'
+# Written by hand instead of genfstab: the rootfs is built as a plain
+# directory here, the partitions only come into existence inside the image
+# mkimage.sh assembles.
+cat > /etc/fstab <<'FSTAB'
 /dev/mmcblk0p1  /boot  vfat  rw  relatime  0 2
 /dev/mmcblk0p2  /      ext4  rw  relatime  0 1
-EOF
+FSTAB
 
-echo 'LANG=C.UTF-8' > "$R/etc/locale.conf"
+echo 'LANG=C.UTF-8' > /etc/locale.conf
 
 # leave machine-id empty so systemd generates a per-device one on first boot
-: > "$R/etc/machine-id"
+: > /etc/machine-id
 
 # pacman config for the target: standard paths, ALARM repos
-cat > "$R/etc/pacman.conf" <<'EOF'
+cat > /etc/pacman.conf <<'PACMAN'
 [options]
 HoldPkg     = pacman glibc
 Architecture = aarch64
@@ -38,13 +50,12 @@ Include = /etc/pacman.d/mirrorlist
 
 [alarm]
 Include = /etc/pacman.d/mirrorlist
-EOF
+PACMAN
 
-cp "$B/mirrorlist" "$R/etc/pacman.d/mirrorlist"
+# enable network + ssh + wifi on boot
+systemctl enable dhcpcd dropbear iwd
 
-# enable network + ssh on boot
-mkdir -p "$R/etc/systemd/system/multi-user.target.wants"
-for s in dhcpcd sshd; do
-  [[ -f "$R/usr/lib/systemd/system/$s.service" ]] &&
-    ln -sf "/usr/lib/systemd/system/$s.service" "$R/etc/systemd/system/multi-user.target.wants/$s.service"
-done
+# dropbear host keys: the package ships none; bake one in at build time
+# (the same key on every flashed card)
+install -dm700 /etc/dropbear
+dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key

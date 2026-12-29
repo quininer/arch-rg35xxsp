@@ -1,13 +1,22 @@
 #!/bin/bash
 # Build an Arch Linux ARM rootfs for the Anbernic RG35XX SP (Allwinner H700).
 #
-# Runs as an unprivileged user. Package installation happens inside a user
-# namespace (unshare -U -r) so files extracted as "root" get proper ownership.
-# The ALARM sync databases live inside the target rootfs (self-contained).
+# Follows the Arch Wiki installation guide, using its standard tools:
+#   1. pacstrap installs the base system from the ALARM repositories,
+#      plus the device packages built in this tree
+#   2. arch-chroot configures the new system (configure-rootfs.sh)
+#   3. mkimage.sh assembles the SD card image (partitions, filesystems and
+#      bootloader -- the wiki's post-install steps adapted to file images)
+#
+# As root this is the plain wiki flow. As an unprivileged user both tools
+# switch to their -N unshare modes (a user namespace maps the calling user
+# to root); the outer namespace lets the build remove and fix up files the
+# plain user cannot touch. The ALARM sync databases live inside the target
+# rootfs (self-contained).
 set -eu
 
-WS=/home/quininer/workspace/os/rg35xxsp
-B="$WS/rootfs-build"
+B="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WS="$(dirname "$B")"
 ROOTFS="${1:-$WS/target/rootfs}"
 
 # base system + essentials, from the ALARM repositories
@@ -15,7 +24,8 @@ REPO_PKGS=(
   base
   kmod
   dhcpcd
-  openssh
+  dropbear
+  iwd
   sudo
   nano
   curl
@@ -26,36 +36,90 @@ REPO_PKGS=(
 )
 
 # device packages built locally; installed in one transaction so that
-# rocknix-joypad's dependency on linux-rg35xx-sp resolves
+# rocknix-joypad's dependency on linux-rg35xxsp resolves
 LOCAL_PKGS=(
-  "$WS/linux-rg35xx-sp/linux-rg35xx-sp-7.3.11-1-aarch64.pkg.tar.zst"
-  "$WS/linux-rg35xx-sp/linux-rg35xx-sp-dtbs-7.3.11-1-aarch64.pkg.tar.zst"
-  "$WS/linux-rg35xx-sp/linux-rg35xx-sp-headers-7.3.11-1-aarch64.pkg.tar.zst"
+  "$WS/linux-rg35xxsp/linux-rg35xxsp-7.3.11-1-aarch64.pkg.tar.zst"
+  "$WS/linux-rg35xxsp/linux-rg35xxsp-dtbs-7.3.11-1-aarch64.pkg.tar.zst"
+  "$WS/linux-rg35xxsp/linux-rg35xxsp-headers-7.3.11-1-aarch64.pkg.tar.zst"
   "$WS/linux-firmware-rg35xxsp/linux-firmware-rg35xxsp-1-1-any.pkg.tar.zst"
   "$WS/rocknix-joypad/rocknix-joypad-ac1be0f-1-aarch64.pkg.tar.zst"
+  "$WS/u-boot-rg35xxsp/u-boot-rg35xxsp-2026.01-1-aarch64.pkg.tar.zst"
 )
 
 for f in "${LOCAL_PKGS[@]}"; do
   [[ -f $f ]] || { echo "missing local package: $f" >&2; exit 1; }
 done
 
-rm -rf "$ROOTFS"
-mkdir -p "$ROOTFS/var/lib/pacman"
+# runtime pacman config for the build: shared cache and log inside the
+# workspace, ALARM mirrors next to this script. (Generated because pacstrap
+# copies the config to a private temp file, so relative Include paths would
+# not survive.)
+conf=$(mktemp)
+trap 'rm -f "$conf"' EXIT
+cat > "$conf" <<EOF
+[options]
+HoldPkg     = pacman glibc
+Architecture = aarch64
+Color
+SigLevel    = Required DatabaseOptional
+LocalFileSigLevel = Optional
+ParallelDownloads = 5
+CacheDir    = $WS/target/cache
+LogFile     = $WS/target/pacman.log
+XferCommand = /usr/bin/curl -L -C - -f --retry 3 -o %o %u
 
-unshare -U -r -- bash -c "
-  set -e
-  pacman -Sy --config '$B/pacman.conf' -r '$ROOTFS' -b '$ROOTFS/var/lib/pacman'
-  pacman -S  --config '$B/pacman.conf' -r '$ROOTFS' -b '$ROOTFS/var/lib/pacman' \
-      --noconfirm --needed ${REPO_PKGS[*]}
-  pacman -U  --config '$B/pacman.conf' -r '$ROOTFS' -b '$ROOTFS/var/lib/pacman' \
-      --noconfirm ${LOCAL_PKGS[*]}
-  '$B/configure-rootfs.sh' '$ROOTFS'
-  # single-uid namespace: files belonging to non-root users could not be
-  # chowned during extraction; an embedded rootfs wants everything as root
-  chown -Rh root:root '$ROOTFS'
-  # a few files ship without a read bit (e.g. the setgid dbus launch helper);
-  # let the owner read everything so tar/mke2fs can consume the tree
-  chmod -R u+r '$ROOTFS'
-"
+[core]
+Include = $B/mirrorlist
+
+[extra]
+Include = $B/mirrorlist
+
+[alarm]
+Include = $B/mirrorlist
+EOF
+
+if (( EUID == 0 )); then
+  rm -rf "$ROOTFS"
+  mkdir -p "$ROOTFS"
+
+  # Arch Wiki: install the base system (the host keyring, which carries the
+  # ALARM master keys, is copied into the target; -M keeps the host's
+  # mirrorlist out, we install our own below)
+  pacstrap -C "$conf" -M "$ROOTFS" "${REPO_PKGS[@]}"
+
+  # device packages built locally, in one transaction so that
+  # rocknix-joypad's dependency on linux-rg35xxsp resolves
+  pacstrap -C "$conf" -M -U "$ROOTFS" "${LOCAL_PKGS[@]}"
+
+  # Arch Wiki: configure the new system inside arch-chroot
+  arch-chroot "$ROOTFS" /bin/bash -s < "$B/configure-rootfs.sh"
+
+  cp "$B/mirrorlist" "$ROOTFS/etc/pacman.d/mirrorlist"
+
+  # an embedded rootfs wants everything as root; a few files ship without a
+  # read bit (e.g. the setgid dbus launch helper), let the owner read all
+  chown -Rh root:root "$ROOTFS"
+  chmod -R u+r "$ROOTFS"
+else
+  unshare -U -r -m -- bash -c "
+    set -e
+    # the previous rootfs may hold files the unprivileged user cannot unlink
+    # (restrictive directory modes); remove it as namespace root
+    rm -rf '$ROOTFS'
+    mkdir -p '$ROOTFS'
+
+    pacstrap -N -C '$conf' -M '$ROOTFS' ${REPO_PKGS[*]}
+    pacstrap -N -C '$conf' -M -U '$ROOTFS' ${LOCAL_PKGS[*]}
+
+    arch-chroot -N '$ROOTFS' /bin/bash -s < '$B/configure-rootfs.sh'
+
+    cp '$B/mirrorlist' '$ROOTFS/etc/pacman.d/mirrorlist'
+
+    # single-uid namespace: files belonging to non-root users could not be
+    # chowned during extraction; an embedded rootfs wants everything as root
+    chown -Rh root:root '$ROOTFS'
+    chmod -R u+r '$ROOTFS'
+  "
+fi
 
 echo "rootfs built at: $ROOTFS"
