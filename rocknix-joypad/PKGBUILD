@@ -1,0 +1,49 @@
+# Maintainer: quininer
+#
+# Out-of-tree joypad driver for the Anbernic RG35XX SP. The device tree
+# (ROCKNIX h700-0140 patch) binds the joypad to rocknix-singleadc-joypad;
+# the driver lives outside the kernel tree and is built against
+# linux-rg35xx-sp-headers.
+
+pkgbase=rocknix-joypad
+pkgname=($pkgbase)
+pkgver=ac1be0f
+pkgrel=1
+pkgdesc='ROCKNIX joypad driver for the Anbernic RG35XX SP'
+url='https://github.com/ROCKNIX/rocknix-joypad'
+arch=(aarch64)
+license=(GPL-2.0-only)
+depends=(
+  kmod
+  linux-rg35xx-sp
+)
+makedepends=(
+  linux-rg35xx-sp-headers
+)
+options=(
+  !debug
+)
+
+_joypadcommit=ac1be0fa0c4e1f7feb9a900fc428d7ac6014029c
+_joypaddir=rocknix-joypad-${_joypadcommit}
+# kernel release of linux-rg35xx-sp 7.3.11-1
+_kver=7.3.11-arch1-1-rg35xx-sp
+
+source=("https://github.com/ROCKNIX/rocknix-joypad/archive/${_joypadcommit}.tar.gz")
+sha256sums=('fe66820546d4477a01c52363c11d2bd471eb36d036b8cc652f7ab8e123d294c9')
+b2sums=('744b1c95a36b4a39c423fa0976aa9645c3c5aa6359ed4801814c5dc5ce135ea051a5a683c79f685bae7e7f020fe8dfa0c80bbf71d0a12932abb74774715588fc')
+
+build() {
+  # the upstream Makefile builds only rocknix-singleadc-joypad for H700,
+  # which is what the RG35XX SP device tree binds to
+  make -C "/usr/lib/modules/$_kver/build" M="$srcdir/$_joypaddir" DEVICE=H700 modules
+}
+
+package() {
+  local modulesdir="$pkgdir/usr/lib/modules/$_kver/rocknix-joypad"
+
+  install -dm755 "$modulesdir"
+  install -m644 "$srcdir"/$_joypaddir/*.ko "$modulesdir/"
+}
+
+# vim:set ts=8 sts=2 sw=2 et:

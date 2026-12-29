@@ -1,0 +1,381 @@
+# Maintainer: quininer
+#
+# Kernel packaging follows archlinux/linux (bschnei/linux, aarch64 branch);
+# device support (patches, config, device trees, firmware) from ROCKNIX:
+# https://github.com/ROCKNIX/distribution/tree/next/projects/ROCKNIX/devices/H700
+
+pkgbase=linux-rg35xx-sp
+pkgver=7.3.11
+pkgrel=1
+pkgdesc='Linux for the Anbernic RG35XX SP (Allwinner H700)'
+url='https://github.com/ROCKNIX/distribution'
+arch=(aarch64)
+license=(GPL-2.0-only)
+makedepends=(
+  bc
+  binutils
+  bison
+  cpio
+  flex
+  gettext
+  glibc
+  libelf
+  libgcc
+  openssl
+  perl
+  python
+  tar
+  xz
+  zlib
+  zstd
+)
+options=(
+  !debug
+  !strip
+)
+
+_srcname=linux-${pkgver}
+_archtag=v${pkgver}-arch1
+
+source=(
+  https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/${_srcname}.tar.xz
+  https://github.com/archlinux/linux/releases/download/${_archtag}/linux-${_archtag}.patch.zst
+  config
+  mainline-0003-pwm-add-pwm_set_period.patch
+  mainline-0004-input-adc-keys-redirect-keycode-316-to-rocknix-joypa.patch
+  7.3.11-0005-Bluetooth-btrtl-Add-the-support-for-RTL8733BU.patch
+  h700-0002-rg35xx-enable-HDMI-LCD.patch
+  h700-0007-rg35xx-add-GPU-opp.patch
+  h700-0008-v8_20260804_james_hilliard1_introduce_allwinner_h616_pwm_controller.patch
+  h700-0010-rg35xx-enable-pwm-backlight.patch
+  h700-0040-Revert-usb-musb-Fix-hardware-lockup-on-first-Rx-endp.patch
+  h700-0110-v2_20250226_kikuchan98_drm_panel_add_generic_mipi_panel_driver.patch
+  h700-0111-rg35xx-2024-use-panel-mipi-dpi-spi-driver.patch
+  h700-0124-battery-name.patch
+  h700-0126-20241018_macroalpha82_rg35xx_add_additional_hardware_support.patch
+  h700-0127-enable-mmc1-for-RG35XX-2024.patch
+  h700-0140-rg35xx-2024-use-rocknix-joypad-driver.patch
+  h700-0144-Update-sun50i-h700-anbernic-rg35xx-h.dts.patch
+  h700-0150-add-forcefeedback.patch
+  h700-0151-phy-fix-OTG-host-mode.patch
+  h700-0152-rg35xx-2024-enable-usb-otg.patch
+  h700-0153-enable-rgb-leds.patch
+  h700-0154-rocknix-dt-id.patch
+  h700-0155-sun4i-set-rgb-connector-as-DSI.patch
+  h700-0156-rg35xx-plus-add-pcf8563-rtc.patch
+  h700-0157-input-axp20x-pek-do-not-report-the-key-press-that-woke-the-system.patch
+  h700-0158-mmc-sunxi-mmc-mask-data0-when-updating-the-clock-on-h616-emmc.patch
+  h700-0159-arm64-dts-rg35xx-2024-keep-the-second-sd-card-powered.patch
+  h700-0160-phy-sun4i-usb-disable-the-clock-that-was-enabled.patch
+  h700-0161-drm-sun4i-gate-the-display-pipeline-across-system-suspend.patch
+  h700-0162-pinctrl-sunxi-release-the-lcd0-pads-while-the-panel-is-off.patch
+  h700-0163-asoc-sun4i-codec-suspend-the-codec-and-switch-the-amplifier-supply.patch
+  h700-0164-clk-sunxi-ng-h616-register-cpu-pll-notifier-before-mux-notifier.patch
+  h700-0165-clk-sunxi-ng-h616-gate-the-plls-with-their-output-enable-bit.patch
+  h700-0166-clk-sunxi-ng-h616-register-gpu-pll-notifier-before-mux-notifier.patch
+  h700-0200-h700-update-opps.patch
+  h700-0204-dts-Enable-hdmi-sound.patch
+  h700-0210-h616-cpu-opp-mark-480MHz-as-suspend-opp.patch
+  h700-0901-dts-rg35xx-2024-fix-led-1-color.patch
+  7.3.11-9998-init-initramfs-unpack_initramfs-silence-unpack-warni.patch
+  7.3.11-9999-Fix-rust-build-error.patch
+  sun50i-h700-anbernic-rg28xx.dts
+  sun50i-h700-anbernic-rg34xx.dts
+  sun50i-h700-anbernic-rg34xx-sp.dts
+  sun50i-h700-anbernic-rg34xx-sp-v2-panel.dts
+  sun50i-h700-anbernic-rg35xx-2024-rev6-panel.dts
+  sun50i-h700-anbernic-rg35xx-h-rev6-panel.dts
+  sun50i-h700-anbernic-rg35xx-plus-rev6-panel.dts
+  sun50i-h700-anbernic-rg35xx-pro.dts
+  sun50i-h700-anbernic-rg35xx-sp-v2-panel.dts
+  sun50i-h700-anbernic-rg40xx-h.dts
+  sun50i-h700-anbernic-rg40xx-h-v2-panel.dts
+  sun50i-h700-anbernic-rg40xx-v.dts
+  sun50i-h700-anbernic-rg40xx-v-v2-panel.dts
+  sun50i-h700-anbernic-rgcubexx.dts
+  sun50i-h700-anbernic-rg-sp.dts
+)
+
+b2sums=('6fa6e6d31484c33c51e5c3f3952231c9255efacf1e7bbc13dce380eb58f149b1be93a106b5aef7a98c1e7c9393f0b70631028a0118cf4c57d9636d0f22d26e7a'
+        '35da2aadc36735e5895efeaecd5c34ae43c22e27a102613217f4ca323c0c00f2d5eb8b45ea27456596a43bfa9ef6611eefb4c54c8c5eb5004b81d6359df517ee'
+        '9675f300bcd57bfb1eddc8548bec1406d29ad63b60ebff0e6d74ff97014fd462556fceb064061997ec4f46c7630fa97076f4870e715b271066f258e9dad0a531'
+        'a041df3842a0143e6dd26fc4c8b03bbed13b2bebcba4309e59c8337ef0b146724c03ed16a8166099ab93f4a7c42b21c2e008c8dfbaeb84bf56ed342a41e17cc9'
+        '6ce994ec6e51d755136f1462f06b02ad024726cd2572546be18413c4f620d26879be772eddbc73b237534fd18acbbc214d94dd2e81bc4bad0221f19881166a9f'
+        'a62323d7ae7b8a11f1f179e907f1b0e96261ff7e5150fa74cbb9ffaa905a439ba2ed66e82262bc65f7849b0aec33d283df9e827cfae6420ffa1a2cee370b99fb'
+        'f9d156efce00dd3d526eb1f24bfdc8781df45f7435e54fdb6e1b462933130c3d0be33654fe62d090c98235b0a179f72bfeecce2c4868d61a1db6124086584c74'
+        'fbaf73f9c07e9ebfb139309f7d17a3a37d9e79c745f42f7e6291978ae856c8e6ae32328d755662f29d65a70c387854cd5df424c3b9b2a87fc953440744284884'
+        '3986f1d8369455f51007dca8bbc322984355161a2e0d3703ebbf3d500671b5b6504fb37d18dc11f3170a3c73591b5d9413b7148fcf161075cfa4a0a9e972b24c'
+        '4dd2de8f14f0204ac4c655581fc2e5971320badcc5544f2a9b85b38446e5d333db86d0d7c22ab27dec168b0fd8ee0751ef2e4d19ba7bfceaf097d346bee09f23'
+        '916a28292fc75c35c127500bf053dd00371c090b6acb5f501aa392a4e054366413dfd112fb49f1d8535f972e76ae806d409e6283a50692cd4031ac945266bfd6'
+        'ba5551ede4638edb1b5004f48e45485304d4c65291b23341b348c5631a062725536657496ed595e02bd3718e71181c3903cbb15d4ace4ef03a216265f43923fb'
+        'fa3abb93341f580fd28d59b25b76f3c982c558ed44b2ec08bd225fe84fae8b8468313e123e99822664d506844bd7488eb7b8b9313524d66f721f82cce3673450'
+        '58a9925e44ae9d50d982421d32f7a4bae6d8cd478d1928d881b21bed7bfc64c3374339252ce0bea4625bac3d1ef39491a3bde5ec55cd6f240ed97a5bf7e428a3'
+        'b73ea22f6286e70d1037d932d1b6bc51d2ba2de788eb93fed5fea5e0dbd75bbd923083aa98234d0a4f913b2d8ef798b79b1fa68bb0f85ad4d1b18e36377c9afc'
+        '0149b5eba877298b006a9377708785890b94c7aeda3f52b5bd3ef2c529c43ddd24d6dcd1a43b1548a172a061c0cb779537b111e41cd3fa9b2ed36a398487e5da'
+        '994a842d600a625bd6249181b43745871a65f13cb591e74c28eb13431f28b8acdf99ec6c9dc0854673b07e7df013156a9199287fbce166c8bc1d563a7b133fe2'
+        '939f4174588b58b62d6baa99c1fa7c34f69ce9318ae69672d4ceb027e0125bf1be011093ace7e41b800789ce44a58db5eb5370a76ebfe481c51bd6bc731faff9'
+        '9490e805fe058b580306ab12cb3c094ed656d0cd32fb6c1d39844ebcbc1284ea7a8821b48787d29290990bbcdbbfc00ee721a7a23f3e938f4e4f95f731001f24'
+        '3f6aa9aa2d9a2230cf157ab509bd0d8023a83c71aef71da595b8909bb240bfe0b4b25ef3d22c405a56b0e35ccf9c3b9ee2680da2de1cae6025c8b7a68fd9e78f'
+        '925fb135489cd1052c821151ef200d7f295e46b52e1303ee5f031c4fe75655d9090db3daef21f56a65f185979e2eb720c63bdc9f19366012389f21704a5734fe'
+        '1171a909498a84352ea82a07e4a58d1eeed0f54f0159de16478ea1a4fe7f1d93a37a55f5c5fda0bc4bb2c7e1693c296985571164d2916c8f7ea849c0b9dbf490'
+        'e8e4e5bb1fe522a239f03690224a57d16754fe4a1752e77827c052c272e13e15d4c180b3e46c688231a3c4ad06e447851cd5c1281c0efd7471a28273e56e8ea2'
+        '2067e87199ec35a9b230819d7769efe44f98d8a2c83034e4ce009e93cf4d1cdd96842517c5fd65108699a998aec94c7a63f326a86153f18377db0ab3d1036652'
+        'b5c1d06706e3acfd107fd76165524ceb0ba2a58842959631079308cbf891b874a84cc220719b1acfc17dd3d74e91295eec91ffd5c981e080635b32015818628a'
+        'a59c6109ce0f3bf3002487955ce5af659595faa06c17c6c34435c181d3d8cd6f247a3883ab2df55a368aeba9785cf03dfd590f6ec4f866d9e5bd01cd6d785a27'
+        'a9889264c9f53e0753a375fa4e6da8c1d3a921e7f0d5ea2c3448a6f3f14a9121213808e16779cd36447b1d289e09b8a5a38749059efc9e49efa8d47322e7d163'
+        '67d18a5548ae6dc402af2f2bbe07c4eb06e655721ead7dfdc3ddb193b9be12245b497ef94b1ce17e556c5e709063870446ccd0fd7386bab48fa7e4c631c93918'
+        'e6456ce1bb871adf470ee6c4f0c3f20ba999eaa626ce962f227744d7de5e1467a7d3892fd4b54f7bae60efe82566d346156a340890d4d0fefe3100838662ebc1'
+        '69543dc42b2a44f041c019367a8b968aa33ba5772314f1b471276de465cc746fab41ab529709d19c4b5cda07847abf09a2756dba93f47b148142847a454d77d3'
+        'ce2458d63bd12f3360112c02595ad1b603ebb9e6e93c9d7c13b4fa3fd14c98126d8dc2734524c40dc38641994df24f06e61db6a9b3a6992763989efa3093b3bb'
+        'bc6f9bcf5b79424e89411f67f2614e275da2675c43053b11279d50ea864152d925491d979778e2623dc6e38a793df27bf801da5bcc5084f1a407240b4e7c64f0'
+        '7a985697ab71669af07aba379dc5cba30ce6f34ecbeea168984448172ae5bfe2c56a20afb08c744f56efc58f9b4bd82840a2dc08539aaa4cea2176dc1081f261'
+        'd0243e2d084fd9f0f5cb715ecca59fe30b7c0d6ceaed54cb977abb40c133bcfe7d660de2f3d6aa2f166901a3243ef8172d1a35a46156e3615caaf94d95d9c9e6'
+        'fbd708590ddd6f1e4b8d38d03bf55c10a8cf1c7ea998e7cda771db792b1e6a4eb89214d0323204fd47e5143415559178dad154cec3b0569d639bdd46c02cf93c'
+        '86853e2c837ae52ecb3c766231082969448ea5b56ef777a003a2eb543db3095232db4b58f4b1a3487d47c56a3f0868d03520231467a3cedd21b8d5ecb4445216'
+        '5cd1d3f0356c71618d2ba3f77f81542d97a0a1d7225b1d6b0b65ba5f4a190872135a4bcc43ebb53776886709f990e94686e90e9091719e2ab2cb66b0b4f7dabf'
+        'fcc50a169a6057f795b41c0c60e1f7fff85d47eb2d1d0adbfd15c607202e15066b08d3ab0df5607596d7822e41c6376247e645071bacf817c0195cfee7d21a6e'
+        '150f3dda839c699e7828821c719c25d05495e6761c8bfee34a75d5a59581e2acb5d20eb66ebdf3208f63e45014706f373b4f371f482b507cd8d04f2b34cd7a61'
+        '7c0a71a5beaea80b7de9d1ce8938761f55dd21b727f3f5c85e4aee9b662d2189754aea40e8de4fc891766bbd5389b6df3957d91ad544c05cf4bb0f4797b87735'
+        'd3bf87f1de21c45710f5f60d2199a155a57f0bff96485402cd495bbee3b58cb5ac7e076de80510494b3b3f56bc3e6b9b0828b96d33e17bf973e9df04196650dd'
+        '6b91f99aef6dd4550e127b972235abb8bab2cf9ad39537d9b6721f94cc2a44484bc9f9361230c852abc1139a57c44a186a77bd11e43d0f600f3916123ab8be78'
+        '8379db8e7a1b19bc5d55b0799420df5338b0cd4bc8e9eefeb70216ddfa1d9ca3f5432e533c2081250c4da97a96c5b284d2da775a8e5e089de37ba44f0680a1d8'
+        '8bd6147b39588d3079608390e7cf0d1d6bfc0a23c8509b33184537a422c759a84246f93e3074f074361b9252f453e350c2c002425b1aa4acb71500009d046e44'
+        'd48f92717556b0d590b4799e0779baec97df6c62388ddf310b12f23c79bb87e438a6745782613557011c361ce8adc15bafccfb3bb1a56ecfebd0f0e3c64738f7'
+        'c7f3d87f75c584fae67fee1921604e680bbdeea0cce6b9b13b66d7fee8d69f7a9ee6cd82609e57aab1d38b7de9a3f4b64d8f8f7794786745beeb1deb2950897e'
+        'e292906814ea06e9b41f7da189b158bf7e63fa23ab904a6c25145b4b15248b896817b47225e6cd13c1bb98403e7a7a9d504f4fb33188e642291df2664d39b45f'
+        'd0107ca2fdb6b2fa7cdab91a479372c23e894a7d8e8a210d8381b3e824222113192b84c04494767f9a2866a2b2154a2ae22dafa84eabd6ce568fa05012527cbb'
+        'db632f8cbff024a9bc490bc16d749bf3210246cc6585ea2adee552aabcd0c9f6a0dca263abb90416e01c7093236e8e8f452331e91492c4835b5c13d848a4e78a'
+        '8471bca8f3295e097788260ea91f7f8bb4e5ea037cd0668b08baa4d1477be77514f5b17905f29b01c247a2b0e8fa8e5b772ca3d2ea95177608ed6069f1c3a106'
+        '20f7510475c903f43b61a2ca7d4f51d0fa0c08f62df52c11ce04ed203520000b824c0e626fc34d5a6277030f17e61b10c63a47d13b696972b3cd44be6fa248fb'
+        'd4b246b52bff749c728aea2e3eaa5cd4b3e47fc0d95e774ecac62d9a5ff206c7978c39e55a8eb3b00a098986836a6edec6a54c0000c63eba85ac62dac6cafe42'
+        '1e27aa88177684aa4dd14ab3bc207b12e3a77d2dd6bbf967996f6d8ccc031de8a2a4fa75832e34826e85ecda9df5784c7ffa94f35669487c6fef0507c4d768a7'
+        '1749780f945102c78e88bd8e9afc36ed51fc816015b5f04f023d9909acf9f8c379fe36133ddb99d52f37c1bd6b8a8f2dfc213388d1708ada2f609b272ae90443'
+        '5b507c26425d02245f47b40bd2a8866e73a11183e48db9e6fd1af375cd6243f76c4028473a23518b1b4a1e0bb978235b75862f7bcb6a4dc9294903ac089b537f'
+        '3adfc80d95a3a6c6e71d5aef7d5290993e3bf37daadff2497572631822e8dbdac8882e32906416a112dff3641953d7a10a3b55d3eb58d5b2a6a93857969878ae')
+
+export KBUILD_BUILD_HOST=rg35xxsp
+export KBUILD_BUILD_USER=$pkgbase
+export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
+
+prepare() {
+  cd $_srcname
+
+  echo "Setting version..."
+  echo "-$pkgrel" > localversion.10-pkgrel
+  echo "${pkgbase#linux}" > localversion.20-pkgname
+
+  echo "Applying archlinux patch..."
+  patch -Np1 < ../linux-${_archtag}.patch
+
+  # ROCKNIX patch series, in application order:
+  # mainline fixes first, then the H700 device patches, then 7.3.11 build fixes
+  local src
+  for src in \
+    ../mainline-*.patch \
+    ../7.3.11-0005-*.patch \
+    ../h700-*.patch \
+    ../7.3.11-99*.patch
+  do
+    echo "Applying patch ${src##*/}..."
+    patch -Np1 < "$src"
+  done
+
+  echo "Adding ROCKNIX device trees..."
+  local dts base
+  for dts in ../sun50i-h700-*.dts; do
+    base=${dts##*/}
+    base=${base%.dts}
+    cp "$dts" arch/arm64/boot/dts/allwinner/
+    grep -qF "$base.dtb" arch/arm64/boot/dts/allwinner/Makefile ||
+      echo "dtb-\$(CONFIG_ARCH_SUNXI) += $base.dtb" >> arch/arm64/boot/dts/allwinner/Makefile
+  done
+
+  echo "Setting config..."
+  cp ../config .config
+
+  # Firmware (panel configs, rtl8821cs BT, rtw8821c Wi-Fi) ships in the
+  # linux-firmware-rg35xxsp package instead of being embedded in the kernel.
+  scripts/config --set-str CONFIG_EXTRA_FIRMWARE ""
+
+  scripts/config --set-str CONFIG_INITRAMFS_SOURCE ""
+  scripts/config --set-str CONFIG_DEFAULT_HOSTNAME "rg35xxsp"
+
+  # Trim platform support unrelated to the RG35XX SP (Allwinner H700):
+  # virtualization, network servers, other SoCs, PCIe, etc.
+  # Note: SUN50I_H6_R_CCU, SUN6I_RTC_CCU and SUN8I_DE2_CCU are kept even
+  # though their names say otherwise: they match h616 compatibles
+  # (sun50i-h616-r-ccu, sun50i-h616-rtc, sun50i-h616-de33-clk).
+  local opt
+  for opt in \
+    KVM VIRTIO VIRTIO_BLK VIRTIO_CONSOLE \
+    9P_FS NET_9P NET_9P_VIRTIO \
+    NFS_FS NFS_V3 NFSD BLK_DEV_NBD \
+    IP_VS NETFILTER_XT_MATCH_IPVS NET_DSA \
+    BTRFS_FS \
+    PCI PCI_HOST_GENERIC DWC_PCIE_PMU PCIEAER PCIEASPM PCIEPORTBUS \
+    PCI_ENDPOINT PCI_ENDPOINT_CONFIGFS PCI_IOV PCI_ATS \
+    SERIAL_8250_MOXA_PCIE \
+    PINCTRL_SUN8I_A23 PINCTRL_SUN8I_A23_R PINCTRL_SUN8I_A33 \
+    PINCTRL_SUN8I_A83T PINCTRL_SUN8I_A83T_R PINCTRL_SUN8I_H3_R PINCTRL_SUN8I_V3S \
+    PINCTRL_SUN55I_A523 PINCTRL_SUN55I_A523_R \
+    SUN50I_A100_CCU SUN50I_A100_R_CCU SUN50I_A64_CCU \
+    SUN50I_H6_CCU \
+    SUN55I_A523_CCU SUN55I_A523_MCU_CCU SUN55I_A523_R_CCU \
+    SUN8I_H3_CCU SUN8I_R_CCU \
+    REGULATOR_SUN20I \
+    VIDEO_SUN4I_CSI VIDEO_SUN6I_CSI VIDEO_SUN6I_MIPI_CSI2 VIDEO_SUN8I_A83T_MIPI_CSI2 \
+    PHY_SUN9I_USB PHY_SUN50I_USB3 PHY_SUN6I_MIPI_DPHY \
+    DRM_SUN6I_DSI DRM_ITE_IT6263 \
+    MMC_STM32_SDMMC MMC_ARMMMCI \
+    CRYPTO_DEV_CCREE \
+    ARM_SCMI_POWER_CONTROL ARM_SCMI_POWER_DOMAIN ARM_SCMI_PERF_DOMAIN \
+    REGULATOR_ARM_SCMI RESET_SCMI ARM_SCPI_POWER_DOMAIN \
+    MTD_CFI MTD_DATAFLASH \
+    ROCKCHIP_ERRATUM_3568002
+  do
+    scripts/config --disable "CONFIG_$opt"
+  done
+
+  make olddefconfig
+  diff -u ../config .config || :
+
+  make -s kernelrelease > version
+  echo "Prepared $pkgbase version $(<version)"
+}
+
+build() {
+  cd $_srcname
+
+  make all
+}
+
+package_linux-rg35xx-sp() {
+  pkgdesc="The $pkgdesc kernel and modules"
+  depends=(
+    kmod
+  )
+
+  cd $_srcname
+  local modulesdir="$pkgdir/usr/lib/modules/$(<version)"
+
+  echo "Installing boot image..."
+  install -Dm644 "$(make -s image_name)" "$modulesdir/vmlinuz"
+
+  # Used by mkinitcpio to name the kernel
+  echo "$pkgbase" | install -Dm644 /dev/stdin "$modulesdir/pkgbase"
+
+  echo "Installing modules..."
+  ZSTD_CLEVEL=19 make INSTALL_MOD_PATH="$pkgdir/usr" INSTALL_MOD_STRIP=1 \
+    DEPMOD=/doesnt/exist modules_install  # Suppress depmod
+
+  # remove build link
+  rm "$modulesdir"/build
+}
+
+package_linux-rg35xx-sp-headers() {
+  pkgdesc="Headers and scripts for building modules for the $pkgdesc kernel"
+  depends=(
+    binutils
+    glibc
+    libelf
+    libgcc
+    openssl
+    pahole
+    xxhash
+    zlib
+    zstd
+  )
+  provides=(LINUX-HEADERS)
+
+  cd $_srcname
+  local builddir="$pkgdir/usr/lib/modules/$(<version)/build"
+  local karch=arm64
+
+  echo "Installing build files..."
+  install -Dt "$builddir" -m644 .config Makefile Module.symvers System.map \
+    localversion.* version vmlinux
+  install -Dt "$builddir/kernel" -m644 kernel/Makefile
+  install -Dt "$builddir/arch/$karch" -m644 arch/$karch/Makefile
+  # --no-preserve=ownership: chown fails with EINVAL under fakeroot on
+  # overlayfs; package contents end up root-owned either way
+  cp -t "$builddir" -a --no-preserve=ownership scripts
+  ln -srt "$builddir" "$builddir/scripts/gdb/vmlinux-gdb.py"
+
+  if [[ $(scripts/config -s CONFIG_HAVE_STACK_VALIDATION) = y ]]; then
+    install -Dt "$builddir/tools/objtool" tools/objtool/objtool
+  fi
+
+  echo "Installing headers..."
+  cp -t "$builddir" -a --no-preserve=ownership include
+  cp -t "$builddir/arch/$karch" -a --no-preserve=ownership arch/$karch/include
+  install -Dt "$builddir/arch/$karch/kernel" -m644 arch/$karch/kernel/asm-offsets.s
+
+  install -Dt "$builddir/drivers/md" -m644 drivers/md/*.h
+  install -Dt "$builddir/net/mac80211" -m644 net/mac80211/*.h
+
+  echo "Installing KConfig files..."
+  find . -name 'Kconfig*' -exec install -Dm644 {} "$builddir/{}" \;
+
+  echo "Installing unstripped VDSO..."
+  make INSTALL_MOD_PATH="$pkgdir/usr" vdso_install \
+    link=  # Suppress build-id symlinks
+
+  echo "Removing unneeded architectures..."
+  local arch
+  for arch in "$builddir"/arch/*/; do
+    [[ $arch = */$karch/ ]] && continue
+    echo "Removing $(basename "$arch")"
+    rm -r "$arch"
+  done
+
+  echo "Removing documentation..."
+  rm -r "$builddir/Documentation"
+
+  echo "Removing broken symlinks..."
+  find -L "$builddir" -type l -printf 'Removing %P\n' -delete
+
+  echo "Removing loose objects..."
+  find "$builddir" -type f -name '*.o' -printf 'Removing %P\n' -delete
+
+  echo "Stripping build tools..."
+  local file
+  while read -rd '' file; do
+    case "$(file -Sib "$file")" in
+      application/x-sharedlib\;*)      # Libraries (.so)
+        strip -v $STRIP_SHARED "$file" ;;
+      application/x-archive\;*)        # Libraries (.a)
+        strip -v $STRIP_STATIC "$file" ;;
+      application/x-executable\;*)     # Binaries
+        strip -v $STRIP_BINARIES "$file" ;;
+      application/x-pie-executable\;*) # Relocatable binaries
+        strip -v $STRIP_SHARED "$file" ;;
+    esac
+  done < <(find "$builddir" -type f -perm -u+x ! -name vmlinux -print0)
+
+  echo "Stripping vmlinux..."
+  strip -v $STRIP_STATIC "$builddir/vmlinux"
+
+  echo "Adding symlink..."
+  mkdir -p "$pkgdir/usr/src"
+  ln -sr "$builddir" "$pkgdir/usr/src/$pkgbase"
+}
+
+package_linux-rg35xx-sp-dtbs() {
+  pkgdesc="Device tree binaries for the $pkgdesc kernel"
+
+  cd $_srcname
+  local modulesdir="$pkgdir/usr/lib/modules/$(<version)"
+  local dtbdir="$modulesdir/dtb"
+
+  echo "Installing device tree binaries..."
+  mkdir -p "$dtbdir"
+  make INSTALL_DTBS_PATH="$dtbdir" dtbs_install
+}
+
+pkgname=(
+  "$pkgbase"
+  "$pkgbase-headers"
+  "$pkgbase-dtbs"
+)
+
+# vim:set ts=8 sts=2 sw=2 et:

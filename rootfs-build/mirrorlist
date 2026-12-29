@@ -1,0 +1,3 @@
+# Arch Linux ARM mirrors reachable from this sandbox (tuna/ustc)
+Server = https://mirrors.tuna.tsinghua.edu.cn/archlinuxarm/$arch/$repo
+Server = https://mirrors.ustc.edu.cn/archlinuxarm/$arch/$repo
