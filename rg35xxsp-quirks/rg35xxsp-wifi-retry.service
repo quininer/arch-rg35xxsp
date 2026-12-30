@@ -1,0 +1,11 @@
+[Unit]
+Description=Retry RTL8821CS WiFi probe
+After=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/rg35xxsp-quirks/wifi-probe-retry
+
+[Install]
+WantedBy=multi-user.target

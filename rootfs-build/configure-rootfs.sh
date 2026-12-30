@@ -52,9 +52,9 @@ Include = /etc/pacman.d/mirrorlist
 Include = /etc/pacman.d/mirrorlist
 PACMAN
 
-# enable network + ssh + wifi on boot; the dbus broker (for upower) comes
-# enabled with its package's vendor symlinks
-systemctl enable dhcpcd dropbear iwd
+# enable network + ssh + wifi + the WiFi probe retry on boot; the dbus
+# broker (for upower) comes enabled with its package's vendor symlinks
+systemctl enable dhcpcd dropbear iwd rg35xxsp-wifi-retry
 
 # key-only SSH: dropbear has no config file, so repeat the unit's
 # ExecStart with -s (disable password logins) added

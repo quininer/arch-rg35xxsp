@@ -11,12 +11,14 @@ Arch Linux ARM (aarch64) for the Anbernic RG35XX SP handheld
 | `u-boot-rg35xxsp/`          | U-Boot 2026.01 with SPL, DDR4 defconfig               |
 | `rocknix-joypad/`           | ROCKNIX ADC joypad driver (out-of-tree kernel module) |
 | `linux-firmware-rg35xxsp/`  | panel configurations, Wi-Fi/BT firmware               |
+| `rg35xxsp-quirks/`          | device quirks and tuning (WiFi probe retry, perf)    |
 | `rootfs-build/`             | rootfs and SD card image build                        |
 
 ## Build
 
 Build the device packages first (aarch64 host), in `linux-rg35xxsp/`,
-`u-boot-rg35xxsp/`, `rocknix-joypad/`, `linux-firmware-rg35xxsp/`:
+`u-boot-rg35xxsp/`, `rocknix-joypad/`, `linux-firmware-rg35xxsp/`,
+`rg35xxsp-quirks/`:
 
     makepkg -s     # the kernel additionally needs -C (cleanbuild), see
                    # linux-rg35xxsp/README.md
@@ -65,6 +67,8 @@ Flash with `dd` (or balenaEtcher) and boot.
 - GPU acceleration: kernel `panfrost` with `mesa`
 - battery state: `upower`, started on demand over D-Bus (the dbus broker
   is enabled with its package)
+- device quirks (`rg35xxsp-quirks`): RTL8821CS WiFi probe retry, panfrost
+  copy-image workaround, cpufreq `schedutil`, GPU devfreq cap 648 MHz
 - system suspend: PSCI `SYSTEM_SUSPEND` runs an SRAM stub embedded in
   the bootloader's BL31 (DRAM keeps its contents across suspend)
 - `LANG=C.UTF-8`, machine-id generated on first boot
