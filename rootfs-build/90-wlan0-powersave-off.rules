@@ -1,0 +1,2 @@
+# RTL8821C SDIO WiFi drops connections while power save is enabled
+ACTION=="add", SUBSYSTEM=="net", SUBSYSTEMS=="sdio", KERNELS=="mmc1:0001:1", RUN+="/usr/bin/iw dev %k set power_save off"

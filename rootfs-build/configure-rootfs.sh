@@ -52,8 +52,18 @@ Include = /etc/pacman.d/mirrorlist
 Include = /etc/pacman.d/mirrorlist
 PACMAN
 
-# enable network + ssh + wifi on boot
+# enable network + ssh + wifi on boot; the dbus broker (for upower) comes
+# enabled with its package's vendor symlinks
 systemctl enable dhcpcd dropbear iwd
+
+# key-only SSH: dropbear has no config file, so repeat the unit's
+# ExecStart with -s (disable password logins) added
+mkdir -p /etc/systemd/system/dropbear.service.d
+cat > /etc/systemd/system/dropbear.service.d/override.conf <<'EOF'
+[Service]
+ExecStart=
+ExecStart=/usr/bin/dropbear -F -P /run/dropbear.pid -R -s
+EOF
 
 # dropbear host keys: the package ships none; bake one in at build time
 # (the same key on every flashed card)

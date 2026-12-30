@@ -26,6 +26,12 @@ Then build the rootfs and image:
     rootfs-build/build-rootfs.sh    # -> target/rootfs
     rootfs-build/mkimage.sh         # -> target/rg35xxsp-sdcard.img (+ .sha256)
 
+`build-rootfs.sh` injects an SSH public key for the `gamer` user from the
+file named by `BUILD_SSHPUBKEY`; password logins are disabled, so without
+a key the image has no SSH access at all:
+
+    BUILD_SSHPUBKEY=~/.ssh/id_ed25519.pub rootfs-build/build-rootfs.sh
+
 `build-rootfs.sh` follows the Arch Wiki installation flow: `pacstrap`
 installs the base system plus the device packages built above,
 `arch-chroot` configures the system (`configure-rootfs.sh`). As root it is
@@ -51,6 +57,14 @@ Flash with `dd` (or balenaEtcher) and boot.
 ## System defaults
 
 - default user `gamer` (uid 1000), no password; root login disabled
-- network: `dhcpcd` + `iwd`, SSH: `dropbear` (host key baked in at build
-  time), all enabled at boot
+- SSH: `dropbear`, public-key logins only; the `gamer` authorized key
+  comes from `BUILD_SSHPUBKEY` at build time, the host key is baked in
+  at build time
+- network: `dhcpcd` + `iwd`; WiFi power save is switched off by a udev
+  rule (`iw`)
+- GPU acceleration: kernel `panfrost` with `mesa`
+- battery state: `upower`, started on demand over D-Bus (the dbus broker
+  is enabled with its package)
+- system suspend: PSCI `SYSTEM_SUSPEND` runs an SRAM stub embedded in
+  the bootloader's BL31 (DRAM keeps its contents across suspend)
 - `LANG=C.UTF-8`, machine-id generated on first boot

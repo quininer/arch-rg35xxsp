@@ -23,7 +23,7 @@ BOOT_SIZE_MB=256
 ROOTFS_LABEL=rootfs
 
 KERNEL_IMG="$WS/linux-rg35xxsp/src/linux-7.3.11/arch/arm64/boot/Image"
-UBOOT_PKG="$WS/u-boot-rg35xxsp/u-boot-rg35xxsp-2026.01-1-aarch64.pkg.tar.zst"
+UBOOT_PKG="$WS/u-boot-rg35xxsp/u-boot-rg35xxsp-2026.01-2-aarch64.pkg.tar.zst"
 DTB_PKG="$WS/linux-rg35xxsp/linux-rg35xxsp-dtbs-7.3.11-1-aarch64.pkg.tar.zst"
 
 for f in "$KERNEL_IMG" "$UBOOT_PKG" "$DTB_PKG"; do

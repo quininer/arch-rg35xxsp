@@ -2,11 +2,13 @@
 #
 # U-Boot for the Anbernic RG35XX SP (Allwinner H700), DDR4 variant.
 # Follows ROCKNIX: https://github.com/ROCKNIX/distribution/tree/next/projects/ROCKNIX/devices/H700
+# The suspend stub is kailashrs' work, packaged by MagnominusGit:
+# https://github.com/MagnominusGit/h700-suspend-stub
 
 pkgbase=u-boot-rg35xxsp
 pkgname=($pkgbase)
 pkgver=2026.01
-pkgrel=1
+pkgrel=2
 pkgdesc='U-Boot for the Anbernic RG35XX SP (Allwinner H700, DDR4)'
 url='https://www.denx.de/wiki/U-Boot'
 arch=(aarch64)
@@ -14,6 +16,7 @@ license=(GPL-2.0-only)
 makedepends=(
   bison
   flex
+  gcc-aarch64-linux-gnu
   openssl
   python
   python-pyelftools
@@ -28,28 +31,45 @@ _atfver=2.12.0
 _atfsrc=trusted-firmware-a-${_atfver}
 _ubootsrc=u-boot-${pkgver}
 _defconfig=anbernic_rg35xx_h700_lpddr4_defconfig
+_stubver=712653d11230b2450061ddb8e25f31e072da7a48
+_stubsrc=h700-suspend-stub-${_stubver}
 
 source=(
   https://github.com/u-boot/u-boot/archive/v${pkgver}.tar.gz
   https://github.com/TrustedFirmware-A/trusted-firmware-a/archive/v${_atfver}.tar.gz
+  https://github.com/MagnominusGit/h700-suspend-stub/archive/${_stubver}.tar.gz
   ${_defconfig}
   0001-Update-dram_sun50i_h616.c.patch
   0002-sunxi-axp717-charge-only-boot.patch
   0003-pylibfdt-python3-typemaps.patch
+  atf-000-use-gcc-for-asm.patch
+  atf-001-allwinner-h616-psci-system-suspend.patch
 )
 b2sums=('f510b957d9ff5d2fa4949101b8b5b27e33a399f57a68a893d1c93fcfd9e3cd72f7e034b98559af36317bff3eb0895ed5cea302d29ef9fd2610e4313c53865843'
         'b2ef3413e921fef4a4511ed8e3347d5433f919947141493276505bf62cf7fd31cd8fc7b3811222196e4869cd612b1725f22ed2a9ac627bcd539006e97375da0f'
+        'ef539d37887acd68fe76f67d5dbd1798a45512ec02a452b0d94568907aa7c2005f53da2bc8bb615693bc3ed231af4a3e1cac3874d5b13ecc052db7dda4f4d43c'
         '5867b4d762e54795613797f127b265fa2b591b6d4c8254455049534bc099201d016989be60cc8b7d47d3a6860df6b2bdfe62e48ab54ecfc4140d38af6a227872'
         '4adfccd6f0c1476ca6dc6649e5e1efcefa2c18921ca73ca4ecd63de30f537c902e9951d4079e71d7a7a7bc1be99e0f7bec8d59c9206b4408b6cb51d47a875d81'
         '1155225f0d70fd325435e7c75a24355132706e48c69367aae5fa5513a519819cbef623518a40b8c6ae1d3e1190bfba46c9b6ee3bccd4c33c531903328b375e3b'
-        '844a10133d49e49c7312702ff8d68bd77c71d68d6811e95de21fa1db8261a4fbbe3660684fc546210eb584ff9f8d1ec70596b1cc6a9e93ee6b1fda3c62b84167')
+        '844a10133d49e49c7312702ff8d68bd77c71d68d6811e95de21fa1db8261a4fbbe3660684fc546210eb584ff9f8d1ec70596b1cc6a9e93ee6b1fda3c62b84167'
+        'f964580b2e3df1e51967f13b5c7aa45b0a17ae75322c5b1d9d2ce07b2192c175c025ec94a3049e4d031af5da2a51c95de3b7bd306f9d04ac06dc3d78e436ffd1'
+        'c4cebc53882ddfa471ad310432db2bcd9e85d2fae364491867bc5f9ce4f8b82d3af1ea262551dee0ab1c6789f1b6b651fd11e5b65e84d9d1e843fedbcb052ed5')
 
 export KBUILD_BUILD_HOST=rg35xxsp
 export KBUILD_BUILD_USER=$pkgbase
 export KBUILD_BUILD_TIMESTAMP="$(date -Ru${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
 
 prepare() {
-  cd $_ubootsrc
+  cd "$srcdir/$_atfsrc"
+  # assemble .S files with the compiler instead of the bare binutils as
+  # (ROCKNIX's version referenced $(CC), which TF-A undefined; $(ARCH)-cc)
+  patch -Np1 < ../atf-000-use-gcc-for-asm.patch
+  # PSCI SYSTEM_SUSPEND: BL31 copies an SRAM stub into SRAM A1; it puts
+  # DRAM into self-refresh and re-initialises it on wake without losing
+  # its contents. The stub binary is embedded into bl31 at build time.
+  patch -Np1 < ../atf-001-allwinner-h616-psci-system-suspend.patch
+
+  cd "$srcdir/$_ubootsrc"
   patch -Np1 < ../0001-Update-dram_sun50i_h616.c.patch
   patch -Np1 < ../0002-sunxi-axp717-charge-only-boot.patch
   # u-boot's dtc copy predates the py3 typemap fixes; without this the
@@ -63,8 +83,23 @@ build() {
   # bare-metal TF-A/u-boot builds, whose links carry no ssp library
   unset CFLAGS CXXFLAGS LDFLAGS CPPFLAGS
 
-  # BL31 (ATF) is embedded into the u-boot image by binman
-  make -C $_atfsrc PLAT=sun50i_h616 CROSS_COMPILE=aarch64-linux-gnu- bl31 -j"$(nproc)"
+  # the suspend stub: compiled from the u-boot DRAM driver and the patched
+  # ATF tree's parameter header, with the defconfig's DRAM parameters
+  # (OBJCOPY: Arch's aarch64-linux-gnu toolchain ships no binutils)
+  mkdir -p "$srcdir/stub-lpddr4"
+  make -C "$srcdir/stub-lpddr4" -f "$srcdir/$_stubsrc/Makefile" \
+    SRC_DIR="$srcdir/$_stubsrc" \
+    UBOOT_DIR="$srcdir/$_ubootsrc" \
+    ATF_DIR="$srcdir/$_atfsrc" \
+    DEFCONFIG="$srcdir/$_ubootsrc/configs/${_defconfig}" \
+    OUT=suspend_stub_lpddr4.bin \
+    CROSS_COMPILE=aarch64-linux-gnu- OBJCOPY=llvm-objcopy
+
+  # BL31 (ATF) with the stub embedded is packed into the u-boot image
+  # by binman
+  make -C $_atfsrc PLAT=sun50i_h616 SUNXI_SYSTEM_SUSPEND=1 \
+    SUNXI_SUSPEND_STUB="$srcdir/$_stubsrc/suspend_stub_lpddr4.bin" \
+    CROSS_COMPILE=aarch64-linux-gnu- bl31 -j"$(nproc)"
 
   cd $_ubootsrc
   make ARCH=arm CROSS_COMPILE= ${_defconfig}
