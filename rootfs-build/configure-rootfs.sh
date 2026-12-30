@@ -17,6 +17,11 @@ install -dm700 /home/gamer
 cp -a --no-preserve=ownership /etc/skel/. /home/gamer/
 chmod 700 /home/gamer
 
+# Arch's default pam auth stack carries nullok, so the passwordless gamer
+# account can log in on the tty; let it run sudo as well
+echo 'gamer ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-gamer
+chmod 440 /etc/sudoers.d/10-gamer
+
 # SD card layout: p1 = vfat boot (label BOOT), p2 = ext4 root (label
 # rootfs). By LABEL, not /dev/mmcblk0pN: the board has two card slots
 # and the mmc numbering could shift. Written by hand instead of genfstab:

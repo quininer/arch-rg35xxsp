@@ -109,6 +109,10 @@ source=(
   rtl8821cs_config.bin
   rtl8821cs_fw.bin
   rtw8821c_fw.bin
+  # cfg80211 regulatory database (Arch wireless-regdb); its signature is
+  # verified against the kernel-carried net/wireless/certs/wens.hex
+  regulatory.db
+  regulatory.db.p7s
 )
 
 b2sums=('6fa6e6d31484c33c51e5c3f3952231c9255efacf1e7bbc13dce380eb58f149b1be93a106b5aef7a98c1e7c9393f0b70631028a0118cf4c57d9636d0f22d26e7a'
@@ -179,7 +183,9 @@ b2sums=('6fa6e6d31484c33c51e5c3f3952231c9255efacf1e7bbc13dce380eb58f149b1be93a10
         '59d2a8bd401b255addbb9c28c66f5aedd7747d4d024e66f155bf971d63a3098757ab24486bf6b36ebbfecef93697af1aa6fb196a8af044d11e75c7d218f51aa0'
         '047eb62ff1938e66085076e50f4999d248ef4b004a69567442ac5a59f8ae6b45920a02e7a94796dbe6776d3aa270e33d274bdb393adc9d7242eeca1527218db5'
         'e034732d9c1675d8784f36bd50b1ac80a7c835492ce12bdbbda883794d01654533ef4b357f889ec78f236a02146be0dba4df20f1aa1a0ef4d06f50e85dcc86f7'
-        '0716ef922adbff9e1bbc9e3ec59b4dbdc34a31f414e07404e9e79c37378dad7409577ada78cb945a8ebcd054767e313346575f4768b0ab321d714c521d1a1153')
+        '0716ef922adbff9e1bbc9e3ec59b4dbdc34a31f414e07404e9e79c37378dad7409577ada78cb945a8ebcd054767e313346575f4768b0ab321d714c521d1a1153'
+        '92f4d65ed11ac07da19a106174abebe14418df93a06a857195a6450341ff9307b2349d55f457f16dbe142e87d4448659e72c99ee24158c3d8119e11928d06b5e'
+        'e3fe27082745723a3dc761050ecdbf2c67162b583f0299d06d5b4130b1eab5127cb09ebb86beae709d5fe0a4540af7baba90a444235e4e260de4a4860b80d6e0')
 
 export KBUILD_BUILD_HOST=rg35xxsp
 export KBUILD_BUILD_USER=$pkgbase
@@ -226,6 +232,7 @@ prepare() {
   cp ../rtl8821cs_config.bin ../rtl8821cs_fw.bin external-firmware/rtl_bt/
   cp ../rtw8821c_fw.bin external-firmware/rtw88/
   cp ../anbernic,*.panel external-firmware/panels/
+  cp ../regulatory.db ../regulatory.db.p7s external-firmware/
 
   echo "Setting config..."
   cp ../config .config
@@ -300,6 +307,9 @@ package_linux-rg35xxsp() {
 
   echo "Installing boot image..."
   install -Dm644 "$(make -s image_name)" "$modulesdir/vmlinuz"
+
+  # raw Image: u-boot booti cannot decompress Image.gz (mkimage.sh uses it)
+  install -Dm644 arch/arm64/boot/Image "$modulesdir/Image"
 
   # Used by mkinitcpio to name the kernel
   echo "$pkgbase" | install -Dm644 /dev/stdin "$modulesdir/pkgbase"

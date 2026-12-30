@@ -1,13 +1,13 @@
 pkgbase = rocknix-joypad
 	pkgdesc = ROCKNIX joypad driver for the Anbernic RG35XX SP
 	pkgver = ac1be0f
-	pkgrel = 1
+	pkgrel = 2
 	url = https://github.com/ROCKNIX/rocknix-joypad
 	arch = aarch64
 	license = GPL-2.0-only
-	makedepends = linux-rg35xx-sp-headers
+	makedepends = linux-rg35xxsp-headers
 	depends = kmod
-	depends = linux-rg35xx-sp
+	depends = linux-rg35xxsp=7.3.11-1
 	options = !debug
 	source = https://github.com/ROCKNIX/rocknix-joypad/archive/ac1be0fa0c4e1f7feb9a900fc428d7ac6014029c.tar.gz
 	sha256sums = fe66820546d4477a01c52363c11d2bd471eb36d036b8cc652f7ab8e123d294c9

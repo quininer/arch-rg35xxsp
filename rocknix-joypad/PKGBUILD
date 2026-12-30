@@ -8,14 +8,15 @@
 pkgbase=rocknix-joypad
 pkgname=($pkgbase)
 pkgver=ac1be0f
-pkgrel=1
+pkgrel=2
 pkgdesc='ROCKNIX joypad driver for the Anbernic RG35XX SP'
 url='https://github.com/ROCKNIX/rocknix-joypad'
 arch=(aarch64)
 license=(GPL-2.0-only)
 depends=(
   kmod
-  linux-rg35xxsp
+  # pinned to the kernel release _kver below; both move together
+  linux-rg35xxsp=7.3.11-1
 )
 makedepends=(
   linux-rg35xxsp-headers
@@ -40,6 +41,16 @@ build() {
   # hosts where /usr is read-only, KBUILD_HEADERS can point at a staged
   # copy of the headers package tree.
   make -C "${KBUILD_HEADERS:-/usr/lib/modules}/$_kver/build" M="$srcdir/$_joypaddir" DEVICE=H700 modules
+
+  # fail loudly when the module does not match the pinned kernel release
+  local ko vm
+  for ko in "$srcdir"/$_joypaddir/*.ko; do
+    vm=$(modinfo -F vermagic "$ko")
+    [[ ${vm%% *} == "$_kver" ]] || {
+      echo "vermagic mismatch: $(basename "$ko") is '$vm', expected '$_kver'" >&2
+      exit 1
+    }
+  done
 }
 
 package() {

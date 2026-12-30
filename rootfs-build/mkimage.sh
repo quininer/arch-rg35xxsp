@@ -22,11 +22,11 @@ BOOT_PART_START=32768          # sectors; u-boot lives before this, at sector 16
 BOOT_SIZE_MB=256
 ROOTFS_LABEL=rootfs
 
-KERNEL_IMG="$WS/linux-rg35xxsp/src/linux-7.3.11/arch/arm64/boot/Image"
+KERNEL_PKG="$WS/linux-rg35xxsp/linux-rg35xxsp-7.3.11-1-aarch64.pkg.tar.zst"
 UBOOT_PKG="$WS/u-boot-rg35xxsp/u-boot-rg35xxsp-2026.01-2-aarch64.pkg.tar.zst"
 DTB_PKG="$WS/linux-rg35xxsp/linux-rg35xxsp-dtbs-7.3.11-1-aarch64.pkg.tar.zst"
 
-for f in "$KERNEL_IMG" "$UBOOT_PKG" "$DTB_PKG"; do
+for f in "$KERNEL_PKG" "$UBOOT_PKG" "$DTB_PKG"; do
   [[ -f $f ]] || { echo "missing: $f" >&2; exit 1; }
 done
 
@@ -60,7 +60,8 @@ dd if="$TMP/part2.ext4" of="$IMG" bs=512 seek="$ROOT_PART_START" \
 # boot partition: FAT32 with kernel, device tree and extlinux config
 tar -xf "$UBOOT_PKG" -C "$TMP" usr/share/bootloader/u-boot-sunxi-with-spl.bin
 tar -xf "$DTB_PKG" -C "$TMP" "usr/lib/modules/$KVER/dtb/allwinner/$DTB.dtb"
-cp "$KERNEL_IMG" "$TMP/Image"
+tar -xf "$KERNEL_PKG" -C "$TMP" "usr/lib/modules/$KVER/Image"
+mv "$TMP/usr/lib/modules/$KVER/Image" "$TMP/Image"
 cp "$TMP/usr/lib/modules/$KVER/dtb/allwinner/$DTB.dtb" "$TMP/dtb.img"
 
 dd if=/dev/zero of="$TMP/part1.fat" bs=512 count=0 \
