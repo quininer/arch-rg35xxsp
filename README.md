@@ -57,7 +57,9 @@ Flash with `dd` (or balenaEtcher) and boot.
 
 ## System defaults
 
-- default user `gamer` (uid 1000), no password; root login disabled
+- default user `gamer` (uid 1000), no password — the tty accepts it
+  (the default pam stack carries nullok); `gamer` may run sudo;
+  root login disabled
 - SSH: `dropbear`, public-key logins only; the `gamer` authorized key
   comes from `BUILD_SSHPUBKEY` at build time, the host key is baked in
   at build time

@@ -11,7 +11,8 @@ Linux kernel package for the Anbernic RG35XX SP (Allwinner H700), Arch Linux ARM
 
 ## Packages
 
-- `linux-rg35xxsp` — vmlinuz (arm64 `Image.gz`) and modules in
+- `linux-rg35xxsp` — vmlinuz (arm64 `Image.gz`), the raw `Image`, and
+  modules in
   `/usr/lib/modules/7.3.11-arch1-1-rg35xxsp/`
 - `linux-rg35xxsp-headers` — build tree for external modules
 - `linux-rg35xxsp-dtbs` — all built device trees, including the Anbernic H700 variants
@@ -20,6 +21,9 @@ Device firmware (the Anbernic panel configurations, rtl8821cs Bluetooth
 and rtw8821c Wi-Fi) is embedded into the kernel via
 `CONFIG_EXTRA_FIRMWARE`, as in ROCKNIX — built-in drivers probe before
 the rootfs is mounted and cannot load it from disk.
+The cfg80211 regulatory database is embedded the same way (from Arch's
+`wireless-regdb`; its signature verifies against the kernel-carried
+`net/wireless/certs/wens.hex`).
 
 ## Config
 
