@@ -49,7 +49,7 @@ LOCAL_PKGS=(
   "$WS/linux-firmware-rg35xxsp/linux-firmware-rg35xxsp-1-1-any.pkg.tar.zst"
   "$WS/rocknix-joypad/rocknix-joypad-ac1be0f-1-aarch64.pkg.tar.zst"
   "$WS/u-boot-rg35xxsp/u-boot-rg35xxsp-2026.01-2-aarch64.pkg.tar.zst"
-  "$WS/rg35xxsp-quirks/rg35xxsp-quirks-1-2-aarch64.pkg.tar.zst"
+  "$WS/rg35xxsp-quirks/rg35xxsp-quirks-1-3-aarch64.pkg.tar.zst"
 )
 
 for f in "${LOCAL_PKGS[@]}"; do
@@ -101,8 +101,6 @@ if (( EUID == 0 )); then
   arch-chroot "$ROOTFS" /bin/bash -s < "$B/configure-rootfs.sh"
 
   cp "$B/mirrorlist" "$ROOTFS/etc/pacman.d/mirrorlist"
-  install -Dm644 "$B/90-wlan0-powersave-off.rules" \
-      "$ROOTFS/usr/lib/udev/rules.d/90-wlan0-powersave-off.rules"
 
   # an embedded rootfs wants everything as root; a few files ship without a
   # read bit (e.g. the setgid dbus launch helper), let the owner read all
@@ -122,8 +120,6 @@ else
     arch-chroot -N '$ROOTFS' /bin/bash -s < '$B/configure-rootfs.sh'
 
     cp '$B/mirrorlist' '$ROOTFS/etc/pacman.d/mirrorlist'
-    install -Dm644 '$B/90-wlan0-powersave-off.rules' \
-        '$ROOTFS/usr/lib/udev/rules.d/90-wlan0-powersave-off.rules'
 
     # single-uid namespace: files belonging to non-root users could not be
     # chowned during extraction; an embedded rootfs wants everything as root
