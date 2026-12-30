@@ -51,7 +51,7 @@ parted -s "$IMG" set 1 boot on
 # rootfs partition: ext4 straight from the tree
 dd if="$IMG" of="$TMP/part2.ext4" bs=512 count=0 \
   seek=$(( ROOT_PART_END - ROOT_PART_START + 1 )) conv=fsync status=none
-unshare -U -r mke2fs -q -F -t ext4 -L "$ROOTFS_LABEL" -d "$ROOTFS" "$TMP/part2.ext4"
+unshare -U -r mke2fs -q -F -t ext4 -m 0 -L "$ROOTFS_LABEL" -d "$ROOTFS" "$TMP/part2.ext4"
 "$B/fix-gamer-uid.sh" "$TMP/part2.ext4" "$ROOTFS"
 e2fsck -n "$TMP/part2.ext4"
 dd if="$TMP/part2.ext4" of="$IMG" bs=512 seek="$ROOT_PART_START" \
@@ -73,7 +73,7 @@ cat > "$TMP/extlinux.conf" <<EOF
 LABEL rg35xxsp
   LINUX /Image
   FDT /dtb.img
-  APPEND root=LABEL=$ROOTFS_LABEL rw console=ttyS0,115200 console=tty0
+  APPEND root=LABEL=$ROOTFS_LABEL rw rootwait console=ttyS0,115200 console=tty0
 EOF
 mcopy -i "$TMP/part1.fat" "$TMP/extlinux.conf" ::/extlinux/extlinux.conf
 fsck.fat -n "$TMP/part1.fat"

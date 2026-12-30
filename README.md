@@ -7,18 +7,17 @@ Arch Linux ARM (aarch64) for the Anbernic RG35XX SP handheld
 
 | path                        | contents                                              |
 | --------------------------- | ----------------------------------------------------- |
-| `linux-rg35xxsp/`           | kernel, device trees, headers (see its `README.md`)  |
+| `linux-rg35xxsp/`           | kernel (device firmware embedded), device trees,     |
+|                            | headers (see its `README.md`)                        |
 | `u-boot-rg35xxsp/`          | U-Boot 2026.01 with SPL, DDR4 defconfig               |
 | `rocknix-joypad/`           | ROCKNIX ADC joypad driver (out-of-tree kernel module) |
-| `linux-firmware-rg35xxsp/`  | panel configurations, Wi-Fi/BT firmware               |
 | `rg35xxsp-quirks/`          | device quirks and tuning (WiFi probe retry, perf)    |
 | `rootfs-build/`             | rootfs and SD card image build                        |
 
 ## Build
 
 Build the device packages first (aarch64 host), in `linux-rg35xxsp/`,
-`u-boot-rg35xxsp/`, `rocknix-joypad/`, `linux-firmware-rg35xxsp/`,
-`rg35xxsp-quirks/`:
+`u-boot-rg35xxsp/`, `rocknix-joypad/`, `rg35xxsp-quirks/`:
 
     makepkg -s     # the kernel additionally needs -C (cleanbuild), see
                    # linux-rg35xxsp/README.md

@@ -94,6 +94,21 @@ source=(
   sun50i-h700-anbernic-rg40xx-v-v2-panel.dts
   sun50i-h700-anbernic-rgcubexx.dts
   sun50i-h700-anbernic-rg-sp.dts
+  # device firmware embedded into the kernel (see prepare()); the same
+  # set ROCKNIX embeds for H700, taken from their kernel-firmware package
+  anbernic,rg28xx-panel.panel
+  anbernic,rg34xx-panel.panel
+  anbernic,rg34xx-sp-panel.panel
+  anbernic,rg34xx-sp-v2-panel.panel
+  anbernic,rg35xx-plus-panel.panel
+  anbernic,rg35xx-plus-rev6-panel.panel
+  anbernic,rg35xx-sp-v2-panel.panel
+  anbernic,rg40xx-panel.panel
+  anbernic,rg40xx-v2-panel.panel
+  anbernic,rgcubexx-panel.panel
+  rtl8821cs_config.bin
+  rtl8821cs_fw.bin
+  rtw8821c_fw.bin
 )
 
 b2sums=('6fa6e6d31484c33c51e5c3f3952231c9255efacf1e7bbc13dce380eb58f149b1be93a106b5aef7a98c1e7c9393f0b70631028a0118cf4c57d9636d0f22d26e7a'
@@ -151,7 +166,20 @@ b2sums=('6fa6e6d31484c33c51e5c3f3952231c9255efacf1e7bbc13dce380eb58f149b1be93a10
         '1e27aa88177684aa4dd14ab3bc207b12e3a77d2dd6bbf967996f6d8ccc031de8a2a4fa75832e34826e85ecda9df5784c7ffa94f35669487c6fef0507c4d768a7'
         '1749780f945102c78e88bd8e9afc36ed51fc816015b5f04f023d9909acf9f8c379fe36133ddb99d52f37c1bd6b8a8f2dfc213388d1708ada2f609b272ae90443'
         '5b507c26425d02245f47b40bd2a8866e73a11183e48db9e6fd1af375cd6243f76c4028473a23518b1b4a1e0bb978235b75862f7bcb6a4dc9294903ac089b537f'
-        '3adfc80d95a3a6c6e71d5aef7d5290993e3bf37daadff2497572631822e8dbdac8882e32906416a112dff3641953d7a10a3b55d3eb58d5b2a6a93857969878ae')
+        '3adfc80d95a3a6c6e71d5aef7d5290993e3bf37daadff2497572631822e8dbdac8882e32906416a112dff3641953d7a10a3b55d3eb58d5b2a6a93857969878ae'
+        '3ef14e37905a98367ee8c54d3bbe18b3d8d84f3c864de2c8602939ae7cac9da5dc4bdc4c42d5da62800523c36146ce5635b34a3b61a72b40de3a575184d907de'
+        'e25d2cc1d6d290921cacc5a43811ce2db675fc6efbae398a1cf609034bb6c57ef014df03e3bf463c97d623527f09c14af1e7470408bd33352c9844826b84014b'
+        '7a0caa88d85c5383a4b904f8f946bda94c0178c0cd4c45705f9ee925accfb9308d34b5200ce49d17bbfe0a9365cc73deabbe597e383933a8f4cdf785e8519089'
+        '18bb1609228c3f7a83dad31176a0a64caff4ae3822be6d4efaaaf95c8dc0d75f4c228e1929ff1c32e95bcf59c18605d0fe3975ee5d8fe9e21b14cad87c0ce9ac'
+        '6b630919fb85455994190d2428d0ca2a379ecf20c416cab38248314b62f42630a61fe12ba1063b29385267ba89c6ae38e03939f43bb86c3ec9171a9c36c0a34d'
+        '46fe55334474a979564a701ca84bb5a1edb400f1324037fa4b91217c7c84149f65758e4d54d5cc36c576ff5b1576a1d1532face4cec1866ad8b4c7e811c4f9fb'
+        '806029ab4745c08e02f5d804a221263118bd92624087997e31ea6eb059a4167ebb3e44438ccce83c4a384b53031955b404e3aa2d0494404f6868a199f127bafb'
+        '2db8da599e8a7636e0561c2407ef35fdc0d0a521572e65e44b98150d7b7308aed89042f70af1f79ee2b96d900705128850c82dd8519b346f9f92cbcc0342fa5d'
+        '1afeece9e15ec106a5403731f0f210c40e9f9aba9e4bd62c6ac69513b82c4297d049f7f21eb6c6916d7c4a4012e430e8692d71e3341b033a31c40f37fd2adfeb'
+        '59d2a8bd401b255addbb9c28c66f5aedd7747d4d024e66f155bf971d63a3098757ab24486bf6b36ebbfecef93697af1aa6fb196a8af044d11e75c7d218f51aa0'
+        '047eb62ff1938e66085076e50f4999d248ef4b004a69567442ac5a59f8ae6b45920a02e7a94796dbe6776d3aa270e33d274bdb393adc9d7242eeca1527218db5'
+        'e034732d9c1675d8784f36bd50b1ac80a7c835492ce12bdbbda883794d01654533ef4b357f889ec78f236a02146be0dba4df20f1aa1a0ef4d06f50e85dcc86f7'
+        '0716ef922adbff9e1bbc9e3ec59b4dbdc34a31f414e07404e9e79c37378dad7409577ada78cb945a8ebcd054767e313346575f4768b0ab321d714c521d1a1153')
 
 export KBUILD_BUILD_HOST=rg35xxsp
 export KBUILD_BUILD_USER=$pkgbase
@@ -190,12 +218,24 @@ prepare() {
       echo "dtb-\$(CONFIG_ARCH_SUNXI) += $base.dtb" >> arch/arm64/boot/dts/allwinner/Makefile
   done
 
+  echo "Embedding device firmware..."
+  # Built-in drivers probe before the rootfs is mounted, so the firmware
+  # they request at probe time must be built into the kernel (as in
+  # ROCKNIX).
+  mkdir -p external-firmware/rtl_bt external-firmware/rtw88 external-firmware/panels
+  cp ../rtl8821cs_config.bin ../rtl8821cs_fw.bin external-firmware/rtl_bt/
+  cp ../rtw8821c_fw.bin external-firmware/rtw88/
+  cp ../anbernic,*.panel external-firmware/panels/
+
   echo "Setting config..."
   cp ../config .config
 
-  # Firmware (panel configs, rtl8821cs BT, rtw8821c Wi-Fi) ships in the
-  # linux-firmware-rg35xxsp package instead of being embedded in the kernel.
-  scripts/config --set-str CONFIG_EXTRA_FIRMWARE ""
+  # the built-in firmware list: the files just copied, relative to
+  # CONFIG_EXTRA_FIRMWARE_DIR, space separated as Kconfig wants
+  local fw
+  fw=$(find external-firmware -type f | sed 's|^external-firmware/||' | sort | xargs)
+  scripts/config --set-str CONFIG_EXTRA_FIRMWARE "$fw"
+  scripts/config --set-str CONFIG_EXTRA_FIRMWARE_DIR "external-firmware"
 
   scripts/config --set-str CONFIG_INITRAMFS_SOURCE ""
   scripts/config --set-str CONFIG_DEFAULT_HOSTNAME "rg35xxsp"

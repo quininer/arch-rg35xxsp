@@ -21,6 +21,6 @@ echo "tarball: $OUT/rg35xxsp-rootfs.tar.gz ($(du -h "$OUT/rg35xxsp-rootfs.tar.gz
 USED_MB=$(du -sm "$ROOTFS" | cut -f1)
 SIZE_MB=$(( USED_MB + USED_MB / 2 + 256 ))
 dd if=/dev/zero of="$OUT/rg35xxsp-rootfs.img" bs=1M count="$SIZE_MB" status=none
-unshare -U -r mke2fs -q -F -t ext4 -L rootfs -d "$ROOTFS" "$OUT/rg35xxsp-rootfs.img"
+unshare -U -r mke2fs -q -F -t ext4 -m 0 -L rootfs -d "$ROOTFS" "$OUT/rg35xxsp-rootfs.img"
 "$FIX_UID" "$OUT/rg35xxsp-rootfs.img" "$ROOTFS"
 echo "image:   $OUT/rg35xxsp-rootfs.img (${SIZE_MB}M, rootfs used ${USED_MB}M)"

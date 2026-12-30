@@ -46,7 +46,6 @@ LOCAL_PKGS=(
   "$WS/linux-rg35xxsp/linux-rg35xxsp-7.3.11-1-aarch64.pkg.tar.zst"
   "$WS/linux-rg35xxsp/linux-rg35xxsp-dtbs-7.3.11-1-aarch64.pkg.tar.zst"
   "$WS/linux-rg35xxsp/linux-rg35xxsp-headers-7.3.11-1-aarch64.pkg.tar.zst"
-  "$WS/linux-firmware-rg35xxsp/linux-firmware-rg35xxsp-1-1-any.pkg.tar.zst"
   "$WS/rocknix-joypad/rocknix-joypad-ac1be0f-1-aarch64.pkg.tar.zst"
   "$WS/u-boot-rg35xxsp/u-boot-rg35xxsp-2026.01-2-aarch64.pkg.tar.zst"
   "$WS/rg35xxsp-quirks/rg35xxsp-quirks-1-3-aarch64.pkg.tar.zst"

@@ -16,8 +16,10 @@ Linux kernel package for the Anbernic RG35XX SP (Allwinner H700), Arch Linux ARM
 - `linux-rg35xxsp-headers` — build tree for external modules
 - `linux-rg35xxsp-dtbs` — all built device trees, including the Anbernic H700 variants
 
-Firmware (the Anbernic panel configurations, rtl8821cs Bluetooth and
-rtw8821c Wi-Fi) ships in the separate `linux-firmware-rg35xxsp` package.
+Device firmware (the Anbernic panel configurations, rtl8821cs Bluetooth
+and rtw8821c Wi-Fi) is embedded into the kernel via
+`CONFIG_EXTRA_FIRMWARE`, as in ROCKNIX — built-in drivers probe before
+the rootfs is mounted and cannot load it from disk.
 
 ## Config
 

@@ -17,13 +17,14 @@ install -dm700 /home/gamer
 cp -a --no-preserve=ownership /etc/skel/. /home/gamer/
 chmod 700 /home/gamer
 
-# SD card layout: p1 = vfat boot (u-boot/kernel/dtb), p2 = ext4 root.
-# Written by hand instead of genfstab: the rootfs is built as a plain
-# directory here, the partitions only come into existence inside the image
-# mkimage.sh assembles.
+# SD card layout: p1 = vfat boot (label BOOT), p2 = ext4 root (label
+# rootfs). By LABEL, not /dev/mmcblk0pN: the board has two card slots
+# and the mmc numbering could shift. Written by hand instead of genfstab:
+# the rootfs is built as a plain directory here, the partitions only come
+# into existence inside the image mkimage.sh assembles.
 cat > /etc/fstab <<'FSTAB'
-/dev/mmcblk0p1  /boot  vfat  rw  relatime  0 2
-/dev/mmcblk0p2  /      ext4  rw  relatime  0 1
+LABEL=BOOT    /boot  vfat  rw  relatime  0 2
+LABEL=rootfs  /      ext4  rw  relatime  0 1
 FSTAB
 
 echo 'LANG=C.UTF-8' > /etc/locale.conf
