@@ -9,11 +9,12 @@
 # - panfrost: Mali-G31 has no blitter for tiled texture copies; hiding the
 #   copy-image extensions steers emulators onto GPU blit paths
 # - cpufreq schedutil, and the Mali-G31 devfreq cap raised 600 -> 648 MHz
+# - THP defrag/shmem tuning and glibc hugepage malloc off for 1 GB of RAM
 
 pkgbase=rg35xxsp-quirks
 pkgname=($pkgbase)
 pkgver=1
-pkgrel=1
+pkgrel=2
 pkgdesc='Device quirks and tuning for the Anbernic RG35XX SP (Allwinner H700)'
 url='https://github.com/ROCKNIX/distribution'
 arch=(aarch64)
@@ -27,11 +28,15 @@ source=(
   rg35xxsp-wifi-retry.service
   rg35xxsp-panfrost.sh
   rg35xxsp-perf.rules
+  rg35xxsp-thp.conf
+  rg35xxsp-low-memory-tunables
 )
 b2sums=('9323e6333de3a42c5b52d81e9a4cc7999e5852baed38a926bbcac244714099e17a4286931c25a8fd18c6199a65ba4de9392097fe1dfa8c2d6b534e561f2dded8'
         '24b11a8e615404efdcb4bdd08436f43195223daa5d726b1b2eb8fdb9739ab3f5891eae9962a7073dcb09bbdb1e93aa2feaf536c70bb35f164367db101bfd6617'
         '88a2d03ab95d1522daf69810bdf723375da47518ed631fd2d072549bf43e0ecf61924db99458561dffb4c409e34a9114e309e46997b11f075cfbc7c991ab0a4e'
-        'da7dcbd2430a614773eaa902d6756b1ac1ebdc02d3b84ab6e17be0e0e443b701aa082df3af0508380f30d82d27692f8af77b2d83fe6f82e843b56b6bb75605a9')
+        'da7dcbd2430a614773eaa902d6756b1ac1ebdc02d3b84ab6e17be0e0e443b701aa082df3af0508380f30d82d27692f8af77b2d83fe6f82e843b56b6bb75605a9'
+        'f1ef4e57e6e9b831b5404390e954d20d7662af4e9231f6dc26fc6fd23414be7b677fac408cd26006fce109f79814236e2fd9ac179c67a12945b87c9d81edb9d6'
+        '372af7c9947e71df57fa67c56124403b9343c62d809423c53719358d27dae0023043c10190c9bacafaa2f703a3c2f2218a7baaec0ede605de9dcf79d7e3bdf48')
 
 build() {
   # nothing to compile
@@ -47,6 +52,10 @@ package() {
       "$pkgdir/etc/profile.d/rg35xxsp-panfrost.sh"
   install -Dm644 "$srcdir/rg35xxsp-perf.rules" \
       "$pkgdir/usr/lib/udev/rules.d/90-rg35xxsp-perf.rules"
+  install -Dm644 "$srcdir/rg35xxsp-thp.conf" \
+      "$pkgdir/usr/lib/tmpfiles.d/rg35xxsp-thp.conf"
+  install -Dm755 "$srcdir/rg35xxsp-low-memory-tunables" \
+      "$pkgdir/usr/lib/systemd/system-environment-generators/90-rg35xxsp-low-memory"
 }
 
 # vim:set ts=2 sts=2 sw=2 et:

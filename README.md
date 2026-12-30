@@ -68,7 +68,8 @@ Flash with `dd` (or balenaEtcher) and boot.
 - battery state: `upower`, started on demand over D-Bus (the dbus broker
   is enabled with its package)
 - device quirks (`rg35xxsp-quirks`): RTL8821CS WiFi probe retry, panfrost
-  copy-image workaround, cpufreq `schedutil`, GPU devfreq cap 648 MHz
+  copy-image workaround, cpufreq `schedutil`, GPU devfreq cap 648 MHz,
+  THP and glibc low-memory tuning
 - system suspend: PSCI `SYSTEM_SUSPEND` runs an SRAM stub embedded in
   the bootloader's BL31 (DRAM keeps its contents across suspend)
 - `LANG=C.UTF-8`, machine-id generated on first boot

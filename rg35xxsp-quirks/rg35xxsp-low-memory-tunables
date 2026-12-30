@@ -1,0 +1,5 @@
+#!/bin/sh
+# Keep glibc from backing malloc arenas with huge pages on this 1 GB
+# device (ROCKNIX applies the same tunable below 2.5 GB of RAM).
+MEM_KB=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+[ "${MEM_KB:-0}" -lt 2621440 ] && echo "GLIBC_TUNABLES=glibc.malloc.hugetlb=0"
