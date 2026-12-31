@@ -48,11 +48,11 @@ def run_quiet(*cmd):
 def human(nbytes):
     if nbytes < 1024:
         return f"{nbytes} B"
-    for unit in ("KiB", "MiB", "GiB"):
+    for unit in ("KiB", "MiB", "GiB", "TiB", "PiB"):
+        nbytes /= 1024
         if nbytes < 1024:
             return f"{nbytes:.1f} {unit}"
-        nbytes /= 1024
-    return f"{nbytes:.1f} TiB"
+    return f"{nbytes:.1f} PiB"
 
 
 KVER = "7.3.11-arch1-1-rg35xxsp"
