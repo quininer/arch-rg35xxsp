@@ -4,11 +4,12 @@ H700 image layout: u-boot-sunxi-with-spl.bin at 8KiB (sector 16), a FAT32
 boot partition (kernel Image, dtb.img, extlinux/extlinux.conf) starting at
 sector 32768, and the ext4 rootfs after it.
 
-The ext4 rootfs is populated through a loop-mounted partition; the FAT boot
-partition is built as a bare file. Run as root so the complete rootfs can be
-read and its ownership can be normalized in the image.
+The ext4 rootfs is extracted from the tar.zst archive produced by mkrootfs
+into a loop-mounted partition; the FAT boot partition is built as a bare file.
+Mount operations use a private namespace. Run as root so archive ownership,
+ACLs and special files can be preserved.
 
-Usage: mkimage.py [rootfs] [outdir]
+Usage: mkimg [rootfs] [outdir]
 """
 import hashlib
 import os
@@ -24,6 +25,7 @@ WS = B.parent
 TARGET = (WS / "target").resolve()
 ROOTFS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else TARGET / "rootfs"
 OUT = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else TARGET
+ARCHIVE = ROOTFS.with_name(ROOTFS.name + ".tar.zst")
 
 
 def die(msg):
@@ -32,7 +34,7 @@ def die(msg):
 
 
 if os.geteuid() != 0:
-    die("mkimage.py must be run as root")
+    die("mkimg must be run as root")
 
 if not ROOTFS.is_relative_to(TARGET) or ROOTFS == TARGET:
     die(f"rootfs must live under {TARGET}: {ROOTFS}")
@@ -43,6 +45,13 @@ if OUT.exists() and not OUT.is_dir():
 if OUT == ROOTFS or OUT.is_relative_to(ROOTFS):
     die(f"outdir must not be inside rootfs: {OUT}")
 IMG = OUT / "rg35xxsp-sdcard.img"
+SHA_PATH = OUT / (IMG.name + ".sha256")
+if not ARCHIVE.is_relative_to(TARGET) or ARCHIVE == TARGET:
+    die(f"archive must live under {TARGET}: {ARCHIVE}")
+if ARCHIVE == ROOTFS or ARCHIVE.is_relative_to(ROOTFS):
+    die(f"archive must not be inside rootfs: {ARCHIVE}")
+if ARCHIVE in (IMG, SHA_PATH):
+    die(f"archive must not overwrite an output file: {ARCHIVE}")
 
 
 def run(*cmd):
@@ -64,6 +73,27 @@ def run_output(*cmd):
     return result.stdout.strip()
 
 
+def run_cleanup(*cmd):
+    print("+", *cmd, flush=True)
+    return subprocess.run([str(c) for c in cmd]).returncode == 0
+
+
+def cleanup_mount(mountpoint, loopdev, mount_attempted):
+    cleanup_ok = True
+    if mount_attempted:
+        if run_cleanup("umount", mountpoint):
+            mount_attempted = False
+        else:
+            cleanup_ok = False
+    if loopdev:
+        if run_cleanup("losetup", "-d", loopdev):
+            loopdev = None
+        else:
+            cleanup_ok = False
+    return (mount_attempted, loopdev,
+            cleanup_ok and not mount_attempted and loopdev is None)
+
+
 def human(nbytes):
     if nbytes < 1024:
         return f"{nbytes} B"
@@ -81,19 +111,29 @@ ROOTFS_LABEL = "rootfs"
 
 NEEDED_TOOLS = ["parted", "mke2fs", "e2fsck", "mkfs.vfat",
                 "fsck.fat", "mcopy", "mmd", "dd", "tar", "zstd",
-                "rsync", "losetup", "mount", "umount"]
+                "bsdtar", "losetup", "mount", "umount", "unshare"]
 missing = [t for t in NEEDED_TOOLS if shutil.which(t) is None]
 if missing:
     die("missing tools: " + ", ".join(missing))
+
+# Keep loop mounts out of the caller's mount namespace.
+if os.environ.get("RG35XXSP_PRIVATE_MOUNT_NS") != "1":
+    os.environ["RG35XXSP_PRIVATE_MOUNT_NS"] = "1"
+    os.execvp("unshare", [
+        "unshare", "--mount", "--propagation", "private", "--fork", "--",
+        sys.executable, str(Path(__file__).resolve()), *sys.argv[1:],
+    ])
 
 for f in (KERNEL_PKG, UBOOT_PKG, DTB_PKG):
     if not f.is_file():
         die(f"missing: {f}")
 
 if not ROOTFS.is_dir():
-    die(f"rootfs not found: {ROOTFS} (build it with build-rootfs.py first)")
+    die(f"rootfs not found: {ROOTFS} (build it with mkrootfs first)")
 if not (ROOTFS / "home/gamer").is_dir():
     die(f"gamer home not found in rootfs: {ROOTFS / 'home/gamer'}")
+if not ARCHIVE.is_file():
+    die(f"rootfs archive not found: {ARCHIVE} (build it with mkrootfs first)")
 
 # KVER is the kernelrelease inside the packages; the file names carry
 # pkgver-pkgrel, which need not match it — fail early on drift
@@ -106,6 +146,9 @@ for pkg, member in (
 
 OUT.mkdir(parents=True, exist_ok=True)
 TMP = Path(tempfile.mkdtemp(dir=OUT))
+mountpoint = TMP / "rootfs-mnt"
+loopdev = None
+mount_attempted = False
 try:
     # du -sm: allocated space of the tree, hard links counted once,
     # rounded up to MiB
@@ -141,41 +184,23 @@ try:
         "ext4", root_part_start, root_part_end)
     run("parted", "-s", IMG, "set", "1", "boot", "on")
 
-    # rootfs partition: format ext4, then populate it through a loop mount.
-    # rsync normalizes ownership in the image without changing ROOTFS.
+    # rootfs partition: format ext4, then extract the archive as root so
+    # package ownership, ACLs and special files are preserved.
     part2 = TMP / "part2.ext4"
     part2.touch()
     os.truncate(part2, (root_part_end - root_part_start + 1) * 512)
     run("mke2fs", "-q", "-F", "-t", "ext4", "-m", "0",
         "-L", ROOTFS_LABEL, part2)
-    mountpoint = TMP / "rootfs-mnt"
     mountpoint.mkdir()
-    loopdev = None
-    mounted = False
-    try:
-        loopdev = run_output("losetup", "--find", "--show", part2)
-        run("mount", "-t", "ext4", loopdev, mountpoint)
-        mounted = True
-        run("rsync", "-aHAX", "--numeric-ids", "--chown=0:0",
-            f"{ROOTFS}/", f"{mountpoint}/")
-        run("chown", "-R", "-h", "1000:1000", mountpoint / "home/gamer")
-        for dirpath, dirnames, filenames in os.walk(mountpoint):
-            for target in [dirpath] + [
-                    os.path.join(dirpath, n) for n in dirnames + filenames]:
-                st = os.lstat(target)
-                rel = os.path.relpath(target, mountpoint)
-                expected = 1000 if rel == "home/gamer" or rel.startswith(
-                    "home/gamer/") else 0
-                if (st.st_uid, st.st_gid) != (expected, expected):
-                    die(f"ownership mismatch: {target} is "
-                        f"{st.st_uid}:{st.st_gid}, expected {expected}")
-    finally:
-        try:
-            if mounted:
-                run("umount", mountpoint)
-        finally:
-            if loopdev:
-                run("losetup", "-d", loopdev)
+    loopdev = run_output("losetup", "--find", "--show", part2)
+    run("mount", "-t", "ext4", loopdev, mountpoint)
+    mount_attempted = True
+    run("bsdtar", "-xpf", ARCHIVE, "--numeric-owner",
+        "--exclude", "./etc/pacman.d/gnupg/S.*", "-C", mountpoint)
+    mount_attempted, loopdev, cleanup_ok = cleanup_mount(
+        mountpoint, loopdev, mount_attempted)
+    if not cleanup_ok:
+        die(f"mount cleanup failed; preserving temporary directory {TMP}")
     run("e2fsck", "-n", part2)
     run("dd", f"if={part2}", f"of={IMG}", "bs=512", f"seek={root_part_start}",
         "conv=fsync,notrunc", "status=none")
@@ -216,10 +241,17 @@ try:
     with open(IMG, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
-    sha_path = OUT / (IMG.name + ".sha256")
-    sha_path.write_text(f"{h.hexdigest()}  {IMG.name}\n")
+    SHA_PATH.write_text(f"{h.hexdigest()}  {IMG.name}\n")
 
     print(f"image: {IMG} ({human(IMG.stat().st_blocks * 512)})")
     run("parted", "-s", IMG, "unit", "s", "print")
 finally:
-    shutil.rmtree(TMP)
+    mount_attempted, loopdev, cleanup_ok = cleanup_mount(
+        mountpoint, loopdev, mount_attempted)
+    if cleanup_ok:
+        shutil.rmtree(TMP)
+    else:
+        print(f"image: preserving temporary directory {TMP}; "
+              "mount cleanup incomplete", file=sys.stderr)
+        if sys.exc_info()[0] is None:
+            sys.exit(1)

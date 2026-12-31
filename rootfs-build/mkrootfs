@@ -1,19 +1,17 @@
 #!/usr/bin/env python
-"""Build an Arch Linux ARM rootfs for the Anbernic RG35XX SP (Allwinner H700).
+"""Build an Arch Linux ARM rootfs archive for the Anbernic RG35XX SP.
 
 Follows the Arch Wiki installation guide, using its standard tools:
   1. pacstrap installs the base system from the ALARM repositories,
      plus the device packages built in this tree
   2. arch-chroot configures the new system (configure-rootfs.sh)
-  3. mkimage.py assembles the SD card image (partitions, filesystems and
-     bootloader -- the wiki's post-install steps adapted to file images)
+  3. mkimg assembles the SD card image from the resulting tar.zst archive
 
-The rootfs installation runs rootless: pacstrap and arch-chroot use their -N
-unshare modes, which map the calling user to root inside their own namespace, so
-the installation needs no privileges. The ALARM sync databases live inside the
-target rootfs (self-contained).
+The installation runs as root so package ownership and install-script
+changes are preserved. The rootfs directory is kept for image sizing, and
+the archive is the input to mkimg.
 
-Usage: build-rootfs.py [rootfs]
+Usage: mkrootfs [rootfs]
 """
 import os
 import shutil
@@ -40,17 +38,30 @@ def run(*cmd, stdin=None):
         sys.exit(e.returncode)
 
 
+if os.geteuid() != 0:
+    die("mkrootfs must be run as root")
+
 TARGET = (WS / "target").resolve()
 ROOTFS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else TARGET / "rootfs"
+ARCHIVE = ROOTFS.with_name(ROOTFS.name + ".tar.zst")
 if not ROOTFS.is_relative_to(TARGET) or ROOTFS == TARGET:
     die(f"rootfs must live under {TARGET}: {ROOTFS}")
 if ROOTFS.exists() and not ROOTFS.is_dir():
     die(f"rootfs path is not a directory: {ROOTFS}")
+if not ARCHIVE.is_relative_to(TARGET) or ARCHIVE == TARGET:
+    die(f"archive must live under {TARGET}: {ARCHIVE}")
+if ARCHIVE == ROOTFS or ARCHIVE.is_relative_to(ROOTFS):
+    die(f"archive must not be inside rootfs: {ARCHIVE}")
+if ARCHIVE.exists() and not ARCHIVE.is_file():
+    die(f"archive path is not a file: {ARCHIVE}")
 
-NEEDED_TOOLS = ["pacstrap", "arch-chroot", "unshare", "curl"]
+NEEDED_TOOLS = ["pacstrap", "arch-chroot", "pacman-key", "bsdtar", "curl"]
 missing = [t for t in NEEDED_TOOLS if shutil.which(t) is None]
 if missing:
     die("missing tools: " + ", ".join(missing))
+
+ARCHIVE.parent.mkdir(parents=True, exist_ok=True)
+archive_tmp = ARCHIVE.with_name(f".{ARCHIVE.name}.tmp.tar.zst")
 
 
 # base system + essentials, from the ALARM repositories
@@ -125,25 +136,24 @@ try:
     # packages can be verified too; -M keeps the host mirrorlist out.
     target_gpg = ROOTFS / "etc/pacman.d/gnupg"
     target_gpg.mkdir(parents=True)
-    run("unshare", "-U", "-r", "--", "pacman-key", "--gpgdir", target_gpg,
-        "--init")
-    run("unshare", "-U", "-r", "--", "pacman-key", "--gpgdir", target_gpg,
-        "--populate", "archlinux", "archlinuxarm")
+    run("pacman-key", "--gpgdir", target_gpg, "--init")
+    run("pacman-key", "--gpgdir", target_gpg, "--populate",
+        "archlinux", "archlinuxarm")
 
-    run("pacstrap", "-N", "-K", "-C", conf.name, "-M", ROOTFS, *REPO_PKGS)
-    run("pacstrap", "-N", "-K", "-C", conf.name, "-M", "-U", ROOTFS, *LOCAL_PKGS)
+    run("pacstrap", "-K", "-C", conf.name, "-M", ROOTFS, *REPO_PKGS)
+    run("pacstrap", "-K", "-C", conf.name, "-M", "-U", ROOTFS, *LOCAL_PKGS)
 
     # Arch Wiki: configure the new system inside arch-chroot
     with open(B / "configure-rootfs.sh") as fi:
-        run("arch-chroot", "-N", ROOTFS, "/bin/bash", "-s", stdin=fi)
+        run("arch-chroot", ROOTFS, "/bin/bash", "-s", stdin=fi)
 
     # write the mirrorlist inside the chroot as well: it works regardless
     # of what the tree is owned by at this point
     with open(B / "mirrorlist", "rb") as fi:
-        run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
+        run("arch-chroot", ROOTFS, "/bin/sh", "-c",
             "cat > /etc/pacman.d/mirrorlist", stdin=fi)
     # configure must have created the gamer home; fail fast rather than
-    # producing a tree without it (mkimage.py checks again)
+    # producing a tree without it (mkimg checks again)
     if not (ROOTFS / "home/gamer").is_dir():
         die("configure did not create the gamer home")
 
@@ -152,16 +162,26 @@ try:
     # key is not fatal: just skip it.
     sshpubkey = os.environ.get("BUILD_SSHPUBKEY")
     if sshpubkey and Path(sshpubkey).is_file():
-        # install inside the chroot: the home may be root-owned by now
         with open(sshpubkey, "rb") as fi:
-            run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
-                "install -dm700 /home/gamer/.ssh && "
+            run("arch-chroot", ROOTFS, "/bin/sh", "-c",
+                "install -dm700 -o gamer -g gamer /home/gamer/.ssh && "
+                "install -m600 -o gamer -g gamer /dev/null "
+                "/home/gamer/.ssh/authorized_keys && "
                 "cat > /home/gamer/.ssh/authorized_keys && "
                 "chmod 600 /home/gamer/.ssh/authorized_keys", stdin=fi)
     else:
         print("warning: BUILD_SSHPUBKEY unset or not a file; the image "
               "will have no SSH login", file=sys.stderr)
+
+    archive_tmp.unlink(missing_ok=True)
+    run("bsdtar", "--create", "--zstd", "--options",
+        "compression-level=9", "--numeric-owner", "--xattrs", "--acls",
+        "--exclude", "./etc/pacman.d/gnupg/S.*", "-f", archive_tmp,
+        "-C", ROOTFS, ".")
+    archive_tmp.replace(ARCHIVE)
+    print(f"rootfs archive built at: {ARCHIVE}")
 finally:
     os.unlink(conf.name)
+    archive_tmp.unlink(missing_ok=True)
 
 print(f"rootfs built at: {ROOTFS}")

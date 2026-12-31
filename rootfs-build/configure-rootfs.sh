@@ -1,8 +1,8 @@
 #!/bin/bash
-# Configure a freshly pacstrapped rootfs, Arch Wiki style. build-rootfs.py
-# pipes this into "arch-chroot -N <rootfs> /bin/bash -s"; arch-chroot's -N
-# mode attaches proc/sys/dev/run/tmp itself, so this script only contains
-# the configuration that runs inside the chroot.
+# Configure a freshly pacstrapped rootfs, Arch Wiki style. mkrootfs pipes
+# this into "arch-chroot <rootfs> /bin/bash -s"; arch-chroot attaches
+# proc/sys/dev/run/tmp itself, so this script only contains the configuration
+# that runs inside the chroot.
 set -eu
 echo rg35xxsp > /etc/hostname
 cat > /etc/hosts <<'EOF'
@@ -11,17 +11,10 @@ cat > /etc/hosts <<'EOF'
 ::1 localhost ip6-localhost ip6-loopback
 EOF
 
-# default user: gamer, no password. uid/gid 1000 are pinned to match
-# mkimage.py's hardcoded home ownership. useradd -m is not used: its skel
-# copy fchowns each new file, which fails in the single-uid build namespace
-# and aborts the whole copy silently, leaving one empty file. The home is
-# created by hand until the build namespace maps more uids; the build
-# chowns the home back to gamer afterwards anyway.
+# default user: gamer, no password. uid/gid 1000 are pinned for the image.
 groupadd -g 1000 gamer
-useradd -u 1000 -g 1000 -N -s /bin/bash gamer
+useradd -m -u 1000 -g 1000 -N -s /bin/bash gamer
 passwd -d gamer
-install -dm700 /home/gamer
-cp -a --no-preserve=ownership /etc/skel/. /home/gamer/
 chmod 700 /home/gamer
 
 # Arch's default pam auth stack carries nullok, so the passwordless gamer
@@ -33,7 +26,7 @@ chmod 440 /etc/sudoers.d/10-gamer
 # rootfs). By LABEL, not /dev/mmcblk0pN: the board has two card slots
 # and the mmc numbering could shift. Written by hand instead of genfstab:
 # the rootfs is built as a plain directory here, the partitions only come
-# into existence inside the image mkimage.py assembles.
+# into existence inside the image mkimg assembles.
 cat > /etc/fstab <<'FSTAB'
 LABEL=BOOT    /boot  vfat  rw  relatime  0 2
 LABEL=rootfs  /      ext4  rw  relatime  0 1
@@ -105,7 +98,5 @@ if [ -z "$WAYLAND_DISPLAY" ] && [ "$XDG_VTNR" = "1" ]; then
   niri-session -l
 fi
 EOF
-# the file inherits the home's ownership (both created by the configure
-# user); chowning to gamer explicitly would fail in a namespace that does
-# not map uid 1000
+chown gamer:gamer /home/gamer/.bash_profile
 chmod 644 /home/gamer/.bash_profile

@@ -308,7 +308,7 @@ package_linux-rg35xxsp() {
   echo "Installing boot image..."
   install -Dm644 "$(make -s image_name)" "$modulesdir/vmlinuz"
 
-  # raw Image: u-boot booti cannot decompress Image.gz (mkimage.sh uses it)
+  # raw Image: u-boot booti cannot decompress Image.gz (mkimg uses it)
   install -Dm644 arch/arm64/boot/Image "$modulesdir/Image"
 
   # Used by mkinitcpio to name the kernel
