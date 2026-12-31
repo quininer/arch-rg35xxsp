@@ -25,8 +25,8 @@ from package_files import LOCAL_PKGS
 B = Path(__file__).resolve().parent
 WS = B.parent
 GNUPG_PRIVATE = ("secring.gpg", "private-keys-v1.d", "openpgp-revocs.d")
-# remove_private_keyring deletes the keyring itself; only the agent sockets,
-# which it does not remove, need to be excluded from the archive.
+# remove_private_keyring deletes the private key material but keeps the
+# public keyring; the agent sockets are not removed, so exclude them here.
 GNUPG_EXCLUDES = ["--exclude", "./etc/pacman.d/gnupg/S.*"]
 
 

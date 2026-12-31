@@ -152,16 +152,23 @@ try:
     # rounded up to MiB
     seen = set()
     blocks = 0
+    newest = 0
     for dirpath, _, files in os.walk(ROOTFS):
         for target in [dirpath] + [os.path.join(dirpath, n) for n in files]:
             try:
                 st = os.lstat(target)
             except FileNotFoundError:
                 continue
+            newest = max(newest, st.st_mtime)
             if (st.st_dev, st.st_ino) in seen:
                 continue
             seen.add((st.st_dev, st.st_ino))
             blocks += st.st_blocks
+
+    # the image is built from the archive, not the tree; a rootfs newer than
+    # the archive means the archive is stale, so refuse instead of diverging
+    if newest > ARCHIVE.stat().st_mtime:
+        die(f"{ROOTFS} is newer than {ARCHIVE}; re-run mkrootfs to refresh the archive")
     used_mb = -(-blocks * 512 // (1024 * 1024))
 
     root_size_mb = used_mb + used_mb // 2 + 256

@@ -92,6 +92,10 @@ ExecStart=
 ExecStart=-agetty --noreset --noclear --autologin gamer - ${TERM}
 EOF
 
+# the drop-in only configures getty@tty1; enable it explicitly instead of
+# relying on systemd's .INSTALL to enable the template's default instance
+systemctl enable getty@tty1
+
 cat > /home/gamer/.bash_profile <<'EOF'
 # start the niri session on tty1 when no display server is running
 if [ -z "$WAYLAND_DISPLAY" ] && [ "$XDG_VTNR" = "1" ]; then
