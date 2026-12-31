@@ -1,0 +1,164 @@
+#!/usr/bin/env python
+"""Assemble the full SD card image for the RG35XX SP, following ROCKNIX's
+H700 image layout: u-boot-sunxi-with-spl.bin at 8KiB (sector 16), a FAT32
+boot partition (kernel Image, dtb.img, extlinux/extlinux.conf) starting at
+sector 32768, and the ext4 rootfs after it.
+
+No loop devices or mounts here: the partitions are built as bare files
+(mke2fs -d, mkfs.vfat/mcopy) and merged into the disk image with dd.
+
+Usage: mkimage.py [rootfs] [outdir]
+"""
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+B = Path(__file__).resolve().parent
+WS = B.parent
+ROOTFS = Path(sys.argv[1]) if len(sys.argv) > 1 else WS / "target/rootfs"
+OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else WS / "target"
+OUT.mkdir(parents=True, exist_ok=True)
+IMG = OUT / "rg35xxsp-sdcard.img"
+
+
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def run(*cmd):
+    try:
+        subprocess.run([str(c) for c in cmd], check=True)
+    except subprocess.CalledProcessError as e:
+        sys.exit(e.returncode)
+
+
+def human(nbytes):
+    for unit in ("KiB", "MiB", "GiB"):
+        if nbytes < 1024:
+            return f"{nbytes:.1f} {unit}"
+        nbytes /= 1024
+    return f"{nbytes:.1f} TiB"
+
+
+KVER = "7.3.11-arch1-1-rg35xxsp"
+DTB = "sun50i-h700-anbernic-rg35xx-sp"
+BOOT_PART_START = 32768          # sectors; u-boot lives before this, at sector 16
+BOOT_SIZE_MB = 256
+ROOTFS_LABEL = "rootfs"
+
+KERNEL_PKG = WS / "linux-rg35xxsp/linux-rg35xxsp-7.3.11-1-aarch64.pkg.tar.zst"
+UBOOT_PKG = WS / "u-boot-rg35xxsp/u-boot-rg35xxsp-2026.01-2-aarch64.pkg.tar.zst"
+DTB_PKG = WS / "linux-rg35xxsp/linux-rg35xxsp-dtbs-7.3.11-1-aarch64.pkg.tar.zst"
+
+for f in (KERNEL_PKG, UBOOT_PKG, DTB_PKG):
+    if not f.is_file():
+        die(f"missing: {f}")
+
+if not ROOTFS.is_dir():
+    die(f"rootfs not found: {ROOTFS} (build it with build-rootfs.py first)")
+if not os.access(B / "fix-gamer-uid.sh", os.X_OK):
+    die(f"not executable: {B / 'fix-gamer-uid.sh'}")
+
+# KVER is the kernelrelease inside the packages; the file names carry
+# pkgver-pkgrel, which need not match it — fail early on drift
+for pkg, member in (
+    (KERNEL_PKG, f"usr/lib/modules/{KVER}/Image"),
+    (DTB_PKG, f"usr/lib/modules/{KVER}/dtb/allwinner/{DTB}.dtb"),
+):
+    if subprocess.run(["tar", "tf", pkg, member], stdout=subprocess.DEVNULL).returncode:
+        die(f"drift: {pkg} has no {member}")
+
+TMP = Path(tempfile.mkdtemp(dir=OUT))
+try:
+    # du -sm: allocated space of the tree, hard links counted once,
+    # rounded up to MiB
+    seen = set()
+    blocks = 0
+    for dirpath, _, files in os.walk(ROOTFS):
+        for target in [dirpath] + [os.path.join(dirpath, n) for n in files]:
+            try:
+                st = os.lstat(target)
+            except FileNotFoundError:
+                continue
+            if (st.st_dev, st.st_ino) in seen:
+                continue
+            seen.add((st.st_dev, st.st_ino))
+            blocks += st.st_blocks
+    used_mb = -(-blocks * 512 // (1024 * 1024))
+
+    root_size_mb = used_mb + used_mb // 2 + 256
+    total_mb = BOOT_PART_START // 2048 + BOOT_SIZE_MB + root_size_mb
+
+    boot_part_end = BOOT_PART_START + BOOT_SIZE_MB * 2048 - 1
+    root_part_start = boot_part_end + 1
+    root_part_end = total_mb * 2048 - 1
+
+    # sparse disk, msdos label, two primary partitions (as ROCKNIX)
+    IMG.touch()
+    os.truncate(IMG, total_mb * 1024 * 1024)
+    run("parted", "-s", IMG, "mklabel", "msdos")
+    run("parted", "-s", IMG, "-a", "min", "unit", "s", "mkpart", "primary",
+        "fat32", BOOT_PART_START, boot_part_end)
+    run("parted", "-s", IMG, "-a", "min", "unit", "s", "mkpart", "primary",
+        "ext4", root_part_start, root_part_end)
+    run("parted", "-s", IMG, "set", "1", "boot", "on")
+
+    # rootfs partition: ext4 straight from the tree
+    part2 = TMP / "part2.ext4"
+    part2.touch()
+    os.truncate(part2, (root_part_end - root_part_start + 1) * 512)
+    run("unshare", "-U", "-r", "mke2fs", "-q", "-F", "-t", "ext4", "-m", "0",
+        "-L", ROOTFS_LABEL, "-d", ROOTFS, part2)
+    run(B / "fix-gamer-uid.sh", part2, ROOTFS)
+    run("e2fsck", "-n", part2)
+    run("dd", f"if={part2}", f"of={IMG}", "bs=512", f"seek={root_part_start}",
+        "conv=fsync,notrunc", "status=none")
+
+    # boot partition: FAT32 with kernel, device tree and extlinux config
+    run("tar", "-xf", UBOOT_PKG, "-C", TMP,
+        "usr/share/bootloader/u-boot-sunxi-with-spl.bin")
+    run("tar", "-xf", DTB_PKG, "-C", TMP,
+        f"usr/lib/modules/{KVER}/dtb/allwinner/{DTB}.dtb")
+    run("tar", "-xf", KERNEL_PKG, "-C", TMP, f"usr/lib/modules/{KVER}/Image")
+    shutil.move(TMP / f"usr/lib/modules/{KVER}/Image", TMP / "Image")
+    shutil.copyfile(TMP / f"usr/lib/modules/{KVER}/dtb/allwinner/{DTB}.dtb",
+                    TMP / "dtb.img")
+
+    part1 = TMP / "part1.fat"
+    part1.touch()
+    os.truncate(part1, BOOT_SIZE_MB * 2048 * 512)
+    run("mkfs.vfat", "-F", "32", "-n", "BOOT", part1)
+    run("mmd", "-i", part1, "::/extlinux")
+    run("mcopy", "-i", part1, TMP / "Image", "::/Image")
+    run("mcopy", "-i", part1, TMP / "dtb.img", "::/dtb.img")
+    (TMP / "extlinux.conf").write_text(
+        f"""LABEL rg35xxsp
+  LINUX /Image
+  FDT /dtb.img
+  APPEND root=LABEL={ROOTFS_LABEL} rw rootwait console=ttyS0,115200 console=tty0
+""")
+    run("mcopy", "-i", part1, TMP / "extlinux.conf", "::/extlinux/extlinux.conf")
+    run("fsck.fat", "-n", part1)
+    run("dd", f"if={part1}", f"of={IMG}", "bs=512", f"seek={BOOT_PART_START}",
+        "conv=fsync,notrunc", "status=none")
+
+    # u-boot at 8KiB on the raw disk, before the first partition
+    run("dd", f"if={TMP / 'usr/share/bootloader/u-boot-sunxi-with-spl.bin'}",
+        f"of={IMG}", "bs=1K", "seek=8", "conv=fsync,notrunc", "status=none")
+
+    h = hashlib.sha256()
+    with open(IMG, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    sha_path = OUT / (IMG.name + ".sha256")
+    sha_path.write_text(f"{h.hexdigest()}  {IMG.name}\n")
+
+    print(f"image: {IMG} ({human(IMG.stat().st_blocks * 512)})")
+    run("parted", "-s", IMG, "unit", "s", "print")
+finally:
+    shutil.rmtree(TMP)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Configure a freshly pacstrapped rootfs, Arch Wiki style. build-rootfs.sh
+# Configure a freshly pacstrapped rootfs, Arch Wiki style. build-rootfs.py
 # pipes this into "arch-chroot -N <rootfs> /bin/bash -s"; arch-chroot's -N
 # mode attaches proc/sys/dev/run/tmp itself, so this script only contains
 # the configuration that runs inside the chroot.
@@ -26,7 +26,7 @@ chmod 440 /etc/sudoers.d/10-gamer
 # rootfs). By LABEL, not /dev/mmcblk0pN: the board has two card slots
 # and the mmc numbering could shift. Written by hand instead of genfstab:
 # the rootfs is built as a plain directory here, the partitions only come
-# into existence inside the image mkimage.sh assembles.
+# into existence inside the image mkimage.py assembles.
 cat > /etc/fstab <<'FSTAB'
 LABEL=BOOT    /boot  vfat  rw  relatime  0 2
 LABEL=rootfs  /      ext4  rw  relatime  0 1

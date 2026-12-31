@@ -1,0 +1,151 @@
+#!/usr/bin/env python
+"""Build an Arch Linux ARM rootfs for the Anbernic RG35XX SP (Allwinner H700).
+
+Follows the Arch Wiki installation guide, using its standard tools:
+  1. pacstrap installs the base system from the ALARM repositories,
+     plus the device packages built in this tree
+  2. arch-chroot configures the new system (configure-rootfs.sh)
+  3. mkimage.py assembles the SD card image (partitions, filesystems and
+     bootloader -- the wiki's post-install steps adapted to file images)
+
+Everything runs rootless: pacstrap and arch-chroot use their -N unshare
+modes, which map the calling user to root inside their own namespace, so
+the build needs no privileges. The ALARM sync databases live inside the
+target rootfs (self-contained).
+
+Usage: build-rootfs.py [rootfs]
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+B = Path(__file__).resolve().parent
+WS = B.parent
+ROOTFS = Path(sys.argv[1]) if len(sys.argv) > 1 else WS / "target/rootfs"
+
+
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def run(*cmd, stdin=None):
+    try:
+        subprocess.run([str(c) for c in cmd], check=True, stdin=stdin)
+    except subprocess.CalledProcessError as e:
+        sys.exit(e.returncode)
+
+
+# base system + essentials, from the ALARM repositories
+REPO_PKGS = [
+    "base",
+    "kmod",
+    "dhcpcd",
+    "dropbear",
+    "iwd",
+    "iw",
+    "sudo",
+    "nano",
+    "curl",
+    "e2fsprogs",
+    "dosfstools",
+    "usbutils",
+    "which",
+    # GPU acceleration (panfrost) and battery state over D-Bus
+    "mesa",
+    "upower",
+    "dbus",
+    # CJK fonts and the niri Wayland compositor for the device UI
+    "noto-fonts-cjk",
+    "niri",
+]
+
+# device packages built locally; installed in one transaction so that
+# rocknix-joypad's dependency on linux-rg35xxsp resolves
+LOCAL_PKGS = [
+    WS / "linux-rg35xxsp/linux-rg35xxsp-7.3.11-1-aarch64.pkg.tar.zst",
+    WS / "linux-rg35xxsp/linux-rg35xxsp-dtbs-7.3.11-1-aarch64.pkg.tar.zst",
+    WS / "linux-rg35xxsp/linux-rg35xxsp-headers-7.3.11-1-aarch64.pkg.tar.zst",
+    WS / "rocknix-joypad/rocknix-joypad-ac1be0f-2-aarch64.pkg.tar.zst",
+    WS / "u-boot-rg35xxsp/u-boot-rg35xxsp-2026.01-2-aarch64.pkg.tar.zst",
+    WS / "rg35xxsp-quirks/rg35xxsp-quirks-1-3-aarch64.pkg.tar.zst",
+]
+
+for f in LOCAL_PKGS:
+    if not f.is_file():
+        die(f"missing local package: {f}")
+
+# runtime pacman config for the build: shared cache and log inside the
+# workspace, ALARM mirrors next to this script. (Generated because pacstrap
+# copies the config to a private temp file, so relative Include paths would
+# not survive.)
+conf = tempfile.NamedTemporaryFile("w", suffix="-pacman.conf", delete=False)
+with conf:
+    conf.write(f"""[options]
+HoldPkg     = pacman glibc
+Architecture = aarch64
+Color
+SigLevel    = Required DatabaseOptional
+LocalFileSigLevel = Optional
+ParallelDownloads = 5
+CacheDir    = {WS}/target/cache
+LogFile     = {WS}/target/pacman.log
+XferCommand = /usr/bin/curl -L -C - -f --retry 3 -o %o %u
+
+[core]
+Include = {B}/mirrorlist
+
+[extra]
+Include = {B}/mirrorlist
+
+[alarm]
+Include = {B}/mirrorlist
+""")
+
+try:
+    try:
+        shutil.rmtree(ROOTFS)
+    except FileNotFoundError:
+        pass
+    ROOTFS.mkdir(parents=True)
+
+    # Arch Wiki: install the base system (the host keyring, which carries the
+    # ALARM master keys, is copied into the target; -M keeps the host's
+    # mirrorlist out, we install our own below)
+    run("pacstrap", "-N", "-C", conf.name, "-M", ROOTFS, *REPO_PKGS)
+    run("pacstrap", "-N", "-C", conf.name, "-M", "-U", ROOTFS, *LOCAL_PKGS)
+
+    # Arch Wiki: configure the new system inside arch-chroot
+    with open(B / "configure-rootfs.sh") as fi:
+        run("arch-chroot", "-N", ROOTFS, "/bin/bash", "-s", stdin=fi)
+
+    # the mirrorlist and the post-install fixups need the namespace root as
+    # well — the tree may be root-owned by now, and a plain user cannot
+    # chown to root — so pipe them into the chroot
+    with open(B / "mirrorlist", "rb") as fi:
+        run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
+            "cat > /etc/pacman.d/mirrorlist", stdin=fi)
+    run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
+        "chown -Rh root:root / && chmod -R u+r /")
+
+    # SSH public key for the gamer user; password logins are disabled, so
+    # without a key the image has no SSH access at all
+    sshpubkey = os.environ.get("BUILD_SSHPUBKEY")
+    if sshpubkey:
+        sshpubkey = Path(sshpubkey)
+        if not sshpubkey.is_file():
+            die(f"BUILD_SSHPUBKEY is not a file: {sshpubkey}")
+        sshdir = ROOTFS / "home/gamer/.ssh"
+        sshdir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        shutil.copyfile(sshpubkey, sshdir / "authorized_keys")
+        os.chmod(sshdir / "authorized_keys", 0o600)
+    else:
+        print("warning: BUILD_SSHPUBKEY unset; the image will have no SSH login",
+              file=sys.stderr)
+finally:
+    os.unlink(conf.name)
+
+print(f"rootfs built at: {ROOTFS}")
