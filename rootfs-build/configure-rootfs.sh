@@ -92,5 +92,7 @@ if [ -z "$WAYLAND_DISPLAY" ] && [ "$XDG_VTNR" = "1" ]; then
   niri-session -l
 fi
 EOF
-chown gamer:gamer /home/gamer/.bash_profile
+# the file inherits the home's ownership (both created by the configure
+# user); chowning to gamer explicitly would fail in a namespace that does
+# not map uid 1000
 chmod 644 /home/gamer/.bash_profile

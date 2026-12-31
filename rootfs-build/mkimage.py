@@ -37,7 +37,17 @@ def run(*cmd):
         sys.exit(e.returncode)
 
 
+def run_quiet(*cmd):
+    try:
+        subprocess.run([str(c) for c in cmd], check=True,
+                       stdout=subprocess.DEVNULL)
+    except subprocess.CalledProcessError as e:
+        sys.exit(e.returncode)
+
+
 def human(nbytes):
+    if nbytes < 1024:
+        return f"{nbytes} B"
     for unit in ("KiB", "MiB", "GiB"):
         if nbytes < 1024:
             return f"{nbytes:.1f} {unit}"
@@ -54,6 +64,12 @@ ROOTFS_LABEL = "rootfs"
 KERNEL_PKG = WS / "linux-rg35xxsp/linux-rg35xxsp-7.3.11-1-aarch64.pkg.tar.zst"
 UBOOT_PKG = WS / "u-boot-rg35xxsp/u-boot-rg35xxsp-2026.01-2-aarch64.pkg.tar.zst"
 DTB_PKG = WS / "linux-rg35xxsp/linux-rg35xxsp-dtbs-7.3.11-1-aarch64.pkg.tar.zst"
+
+NEEDED_TOOLS = ["parted", "mke2fs", "e2fsck", "debugfs", "mkfs.vfat",
+                "fsck.fat", "mcopy", "mmd", "dd", "tar", "unshare"]
+missing = [t for t in NEEDED_TOOLS if shutil.which(t) is None]
+if missing:
+    die("missing tools: " + ", ".join(missing))
 
 for f in (KERNEL_PKG, UBOOT_PKG, DTB_PKG):
     if not f.is_file():
@@ -112,6 +128,19 @@ try:
     os.truncate(part2, (root_part_end - root_part_start + 1) * 512)
     run("unshare", "-U", "-r", "mke2fs", "-q", "-F", "-t", "ext4", "-m", "0",
         "-L", ROOTFS_LABEL, "-d", ROOTFS, part2)
+    # the build user's uid is not the device's gamer uid (1000), and the
+    # namespace does not map it either, so hand the gamer home back to
+    # uid 1000 in the image directly; debugfs edits it in place, no mount
+    # needed. Batch the commands in a file — debugfs -f runs it whole.
+    cmds = TMP / "gamer-uid.cmds"
+    with open(cmds, "w") as f:
+        for dirpath, dirnames, filenames in os.walk(ROOTFS / "home/gamer"):
+            for name in [dirpath] + [os.path.join(dirpath, n)
+                                     for n in dirnames + filenames]:
+                rel = "/" + os.path.relpath(name, ROOTFS)
+                f.write(f"set_inode_field {rel} uid 1000\n")
+                f.write(f"set_inode_field {rel} gid 1000\n")
+    run_quiet("debugfs", "-w", "-f", cmds, part2)
     run("e2fsck", "-n", part2)
     run("dd", f"if={part2}", f"of={IMG}", "bs=512", f"seek={root_part_start}",
         "conv=fsync,notrunc", "status=none")

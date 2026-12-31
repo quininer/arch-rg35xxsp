@@ -24,7 +24,6 @@ from pathlib import Path
 
 B = Path(__file__).resolve().parent
 WS = B.parent
-ROOTFS = Path(sys.argv[1]) if len(sys.argv) > 1 else WS / "target/rootfs"
 
 
 def die(msg):
@@ -37,6 +36,11 @@ def run(*cmd, stdin=None):
         subprocess.run([str(c) for c in cmd], check=True, stdin=stdin)
     except subprocess.CalledProcessError as e:
         sys.exit(e.returncode)
+
+
+ROOTFS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else (WS / "target/rootfs").resolve()
+if not ROOTFS.is_relative_to(WS / "target"):
+    die(f"rootfs must live under {WS / 'target'}: {ROOTFS}")
 
 
 # base system + essentials, from the ALARM repositories
@@ -93,7 +97,7 @@ LocalFileSigLevel = Optional
 ParallelDownloads = 5
 CacheDir    = {WS}/target/cache
 LogFile     = {WS}/target/pacman.log
-XferCommand = /usr/bin/curl -L -C - -f --retry 3 -o %o %u
+XferCommand = {shutil.which("curl") or "/usr/bin/curl"} -L -C - -f --retry 3 -o %o %u
 
 [core]
 Include = {B}/mirrorlist
@@ -110,6 +114,9 @@ try:
         shutil.rmtree(ROOTFS)
     except FileNotFoundError:
         pass
+    except OSError as e:
+        die(f"cannot remove stale rootfs {ROOTFS}: {e} "
+            "(remove it manually, or build as root)")
     ROOTFS.mkdir(parents=True)
 
     # Arch Wiki: install the base system (the host keyring, which carries the
@@ -128,15 +135,12 @@ try:
     with open(B / "mirrorlist", "rb") as fi:
         run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
             "cat > /etc/pacman.d/mirrorlist", stdin=fi)
+    # the fixups need the namespace root; unmount the pseudo filesystems
+    # arch-chroot attached first so the recursive walk stays on the bare
+    # tree (chmod -R into procfs/sysfs fails on some nodes)
     run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
+        "umount /proc /sys /dev /run /tmp 2>/dev/null; "
         "chown -Rh root:root / && chmod -R u+r /")
-
-    # hand /home/gamer back to the gamer user (uid 1000): the all-root
-    # fixup above would otherwise leave it unusable for them; in a
-    # single-uid namespace the gamer uid is unmapped and the chown fails,
-    # but the home is owned by the caller there anyway
-    run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
-        "chown -R gamer:gamer /home/gamer || true")
 
     # SSH public key for the gamer user; password logins are disabled, so
     # without a key the image has no SSH access at all
@@ -145,10 +149,15 @@ try:
         sshpubkey = Path(sshpubkey)
         if not sshpubkey.is_file():
             die(f"BUILD_SSHPUBKEY is not a file: {sshpubkey}")
-        sshdir = ROOTFS / "home/gamer/.ssh"
-        sshdir.mkdir(parents=True, exist_ok=True, mode=0o700)
-        shutil.copyfile(sshpubkey, sshdir / "authorized_keys")
-        os.chmod(sshdir / "authorized_keys", 0o600)
+        if not (ROOTFS / "home/gamer").is_dir():
+            die("configure did not create the gamer home — refusing to "
+                "build an image without it")
+        # install inside the chroot: the home may be root-owned by now
+        with open(sshpubkey, "rb") as fi:
+            run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
+                "install -dm700 /home/gamer/.ssh && "
+                "cat > /home/gamer/.ssh/authorized_keys && "
+                "chmod 600 /home/gamer/.ssh/authorized_keys", stdin=fi)
     else:
         print("warning: BUILD_SSHPUBKEY unset; the image will have no SSH login",
               file=sys.stderr)
