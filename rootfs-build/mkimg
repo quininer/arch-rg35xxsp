@@ -213,7 +213,7 @@ try:
         die(f"mount cleanup failed; preserving temporary directory {TMP}")
     run("e2fsck", "-n", part2)
     run("dd", f"if={part2}", f"of={IMG}", "bs=512", f"seek={root_part_start}",
-        "conv=fsync,notrunc", "status=none")
+        "conv=fsync,notrunc,sparse", "status=none")
 
     # boot partition: FAT32 with kernel, device tree and extlinux config
     run("tar", "-xf", UBOOT_PKG, "-C", TMP,
@@ -241,11 +241,11 @@ try:
     run("mcopy", "-i", part1, TMP / "extlinux.conf", "::/extlinux/extlinux.conf")
     run("fsck.fat", "-n", part1)
     run("dd", f"if={part1}", f"of={IMG}", "bs=512", f"seek={BOOT_PART_START}",
-        "conv=fsync,notrunc", "status=none")
+        "conv=fsync,notrunc,sparse", "status=none")
 
     # u-boot at 8KiB on the raw disk, before the first partition
     run("dd", f"if={TMP / 'usr/share/bootloader/u-boot-sunxi-with-spl.bin'}",
-        f"of={IMG}", "bs=1K", "seek=8", "conv=fsync,notrunc", "status=none")
+        f"of={IMG}", "bs=1K", "seek=8", "conv=fsync,notrunc,sparse", "status=none")
 
     h = hashlib.sha256()
     with open(IMG, "rb") as f:
