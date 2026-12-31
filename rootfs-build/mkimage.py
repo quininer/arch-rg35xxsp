@@ -16,13 +16,13 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from package_files import DTB_PKG, KERNEL_PKG, KVER, UBOOT_PKG
 
 B = Path(__file__).resolve().parent
 WS = B.parent
-ROOTFS = Path(sys.argv[1]) if len(sys.argv) > 1 else WS / "target/rootfs"
-OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else WS / "target"
-OUT.mkdir(parents=True, exist_ok=True)
-IMG = OUT / "rg35xxsp-sdcard.img"
+TARGET = (WS / "target").resolve()
+ROOTFS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else TARGET / "rootfs"
+OUT = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else TARGET
 
 
 def die(msg):
@@ -30,7 +30,19 @@ def die(msg):
     sys.exit(1)
 
 
+if not ROOTFS.is_relative_to(TARGET) or ROOTFS == TARGET:
+    die(f"rootfs must live under {TARGET}: {ROOTFS}")
+if not OUT.is_relative_to(TARGET):
+    die(f"outdir must live under {TARGET}: {OUT}")
+if OUT.exists() and not OUT.is_dir():
+    die(f"outdir is not a directory: {OUT}")
+if OUT == ROOTFS or OUT.is_relative_to(ROOTFS):
+    die(f"outdir must not be inside rootfs: {OUT}")
+IMG = OUT / "rg35xxsp-sdcard.img"
+
+
 def run(*cmd):
+    print("+", *cmd, flush=True)
     try:
         subprocess.run([str(c) for c in cmd], check=True)
     except subprocess.CalledProcessError as e:
@@ -38,11 +50,18 @@ def run(*cmd):
 
 
 def run_quiet(*cmd):
+    print("+", *cmd, flush=True)
     try:
         subprocess.run([str(c) for c in cmd], check=True,
                        stdout=subprocess.DEVNULL)
     except subprocess.CalledProcessError as e:
         sys.exit(e.returncode)
+
+
+def quote_debugfs_path(path):
+    if any(c in path for c in ('\n', '\r', '"')):
+        die(f"unsupported character in rootfs path: {path!r}")
+    return f'"{path}"'
 
 
 def human(nbytes):
@@ -55,15 +74,10 @@ def human(nbytes):
     return f"{nbytes:.1f} PiB"
 
 
-KVER = "7.3.11-arch1-1-rg35xxsp"
 DTB = "sun50i-h700-anbernic-rg35xx-sp"
 BOOT_PART_START = 32768          # sectors; u-boot lives before this, at sector 16
 BOOT_SIZE_MB = 256
 ROOTFS_LABEL = "rootfs"
-
-KERNEL_PKG = WS / "linux-rg35xxsp/linux-rg35xxsp-7.3.11-1-aarch64.pkg.tar.zst"
-UBOOT_PKG = WS / "u-boot-rg35xxsp/u-boot-rg35xxsp-2026.01-2-aarch64.pkg.tar.zst"
-DTB_PKG = WS / "linux-rg35xxsp/linux-rg35xxsp-dtbs-7.3.11-1-aarch64.pkg.tar.zst"
 
 NEEDED_TOOLS = ["parted", "mke2fs", "e2fsck", "debugfs", "mkfs.vfat",
                 "fsck.fat", "mcopy", "mmd", "dd", "tar", "unshare"]
@@ -89,6 +103,7 @@ for pkg, member in (
     if subprocess.run(["tar", "tf", pkg, member], stdout=subprocess.DEVNULL).returncode:
         die(f"drift: {pkg} has no {member}")
 
+OUT.mkdir(parents=True, exist_ok=True)
 TMP = Path(tempfile.mkdtemp(dir=OUT))
 try:
     # du -sm: allocated space of the tree, hard links counted once,
@@ -141,8 +156,9 @@ try:
             for name in [dirpath] + [os.path.join(dirpath, n)
                                      for n in dirnames + filenames]:
                 rel = "/" + os.path.relpath(name, ROOTFS)
-                f.write(f"set_inode_field {rel} uid 1000\n")
-                f.write(f"set_inode_field {rel} gid 1000\n")
+                quoted = quote_debugfs_path(rel)
+                f.write(f"set_inode_field {quoted} uid 1000\n")
+                f.write(f"set_inode_field {quoted} gid 1000\n")
     run_quiet("debugfs", "-w", "-f", cmds, part2)
     run("e2fsck", "-n", part2)
     run("dd", f"if={part2}", f"of={IMG}", "bs=512", f"seek={root_part_start}",

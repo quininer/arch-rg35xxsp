@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from package_files import LOCAL_PKGS
 
 B = Path(__file__).resolve().parent
 WS = B.parent
@@ -33,15 +34,17 @@ def die(msg):
 
 
 def run(*cmd, stdin=None):
+    print("+", *cmd, flush=True)
     try:
         subprocess.run([str(c) for c in cmd], check=True, stdin=stdin)
     except subprocess.CalledProcessError as e:
         sys.exit(e.returncode)
 
 
-ROOTFS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else (WS / "target/rootfs").resolve()
-if not ROOTFS.is_relative_to(WS / "target") or ROOTFS == WS / "target":
-    die(f"rootfs must live under {WS / 'target'}: {ROOTFS}")
+TARGET = (WS / "target").resolve()
+ROOTFS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else TARGET / "rootfs"
+if not ROOTFS.is_relative_to(TARGET) or ROOTFS == TARGET:
+    die(f"rootfs must live under {TARGET}: {ROOTFS}")
 if ROOTFS.exists() and not ROOTFS.is_dir():
     die(f"rootfs path is not a directory: {ROOTFS}")
 
@@ -77,15 +80,6 @@ REPO_PKGS = [
 
 # device packages built locally; installed in one transaction so that
 # rocknix-joypad's dependency on linux-rg35xxsp resolves
-LOCAL_PKGS = [
-    WS / "linux-rg35xxsp/linux-rg35xxsp-7.3.11-1-aarch64.pkg.tar.zst",
-    WS / "linux-rg35xxsp/linux-rg35xxsp-dtbs-7.3.11-1-aarch64.pkg.tar.zst",
-    WS / "linux-rg35xxsp/linux-rg35xxsp-headers-7.3.11-1-aarch64.pkg.tar.zst",
-    WS / "rocknix-joypad/rocknix-joypad-ac1be0f-2-aarch64.pkg.tar.zst",
-    WS / "u-boot-rg35xxsp/u-boot-rg35xxsp-2026.01-2-aarch64.pkg.tar.zst",
-    WS / "rg35xxsp-quirks/rg35xxsp-quirks-1-3-aarch64.pkg.tar.zst",
-]
-
 for f in LOCAL_PKGS:
     if not f.is_file():
         die(f"missing local package: {f}")

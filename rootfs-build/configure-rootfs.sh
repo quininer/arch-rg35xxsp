@@ -5,13 +5,19 @@
 # the configuration that runs inside the chroot.
 set -eu
 echo rg35xxsp > /etc/hostname
+cat > /etc/hosts <<'EOF'
+127.0.0.1 localhost
+127.0.1.1 rg35xxsp
+::1 localhost ip6-localhost ip6-loopback
+EOF
 
-# default user: gamer (uid 1000), no password. useradd -m is not used: its
-# skel copy fchowns each new file, which fails in the single-uid build
-# namespace and aborts the whole copy silently, leaving one empty file.
-# The home is created by hand until the build namespace maps more uids;
-# the build chowns the home back to gamer afterwards anyway.
-useradd -s /bin/bash gamer
+# default user: gamer, no password. uid 1000 is pinned to match
+# mkimage.py's hardcoded home ownership. useradd -m is not used: its skel
+# copy fchowns each new file, which fails in the single-uid build namespace
+# and aborts the whole copy silently, leaving one empty file. The home is
+# created by hand until the build namespace maps more uids; the build
+# chowns the home back to gamer afterwards anyway.
+useradd -u 1000 -U -s /bin/bash gamer
 passwd -d gamer
 install -dm700 /home/gamer
 cp -a --no-preserve=ownership /etc/skel/. /home/gamer/
@@ -32,10 +38,15 @@ LABEL=BOOT    /boot  vfat  rw  relatime  0 2
 LABEL=rootfs  /      ext4  rw  relatime  0 1
 FSTAB
 
-echo 'LANG=C.UTF-8' > /etc/locale.conf
+# generate en_US.UTF-8 (uncomment it in locale.gen first) and make it default
+sed -i 's/^#en_US\.UTF-8/en_US.UTF-8/' /etc/locale.gen
+locale-gen
+echo 'LANG=en_US.UTF-8' > /etc/locale.conf
 
 # leave machine-id empty so systemd generates a per-device one on first boot
 : > /etc/machine-id
+install -d /var/lib/dbus
+ln -sfn /etc/machine-id /var/lib/dbus/machine-id
 
 # pacman config for the target: standard paths, ALARM repos
 cat > /etc/pacman.conf <<'PACMAN'
@@ -61,6 +72,7 @@ PACMAN
 # enable network + ssh + wifi + the WiFi probe retry on boot; the dbus
 # broker (for upower) comes enabled with its package's vendor symlinks
 systemctl enable dhcpcd dropbear iwd rg35xxsp-wifi-retry
+systemctl enable systemd-timesyncd
 
 # key-only SSH: dropbear has no config file, so repeat the unit's
 # ExecStart with -s (disable password logins) added
