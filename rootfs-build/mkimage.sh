@@ -30,6 +30,16 @@ for f in "$KERNEL_PKG" "$UBOOT_PKG" "$DTB_PKG"; do
   [[ -f $f ]] || { echo "missing: $f" >&2; exit 1; }
 done
 
+[[ -d $ROOTFS ]] || { echo "rootfs not found: $ROOTFS (build it with build-rootfs.sh first)" >&2; exit 1; }
+[[ -x $B/fix-gamer-uid.sh ]] || { echo "not executable: $B/fix-gamer-uid.sh" >&2; exit 1; }
+
+# KVER is the kernelrelease inside the packages; the file names carry
+# pkgver-pkgrel, which need not match it — fail early on drift
+tar tf "$KERNEL_PKG" "usr/lib/modules/$KVER/Image" >/dev/null ||
+  { echo "drift: $KERNEL_PKG has no usr/lib/modules/$KVER/Image" >&2; exit 1; }
+tar tf "$DTB_PKG" "usr/lib/modules/$KVER/dtb/allwinner/$DTB.dtb" >/dev/null ||
+  { echo "drift: $DTB_PKG has no usr/lib/modules/$KVER/dtb" >&2; exit 1; }
+
 TMP=$(mktemp -d -p "$OUT")
 trap 'rm -rf "$TMP"' EXIT
 
@@ -49,8 +59,7 @@ parted -s "$IMG" -a min unit s mkpart primary ext4 "$ROOT_PART_START" "$ROOT_PAR
 parted -s "$IMG" set 1 boot on
 
 # rootfs partition: ext4 straight from the tree
-dd if="$IMG" of="$TMP/part2.ext4" bs=512 count=0 \
-  seek=$(( ROOT_PART_END - ROOT_PART_START + 1 )) conv=fsync status=none
+truncate -s $(( (ROOT_PART_END - ROOT_PART_START + 1) * 512 )) "$TMP/part2.ext4"
 unshare -U -r mke2fs -q -F -t ext4 -m 0 -L "$ROOTFS_LABEL" -d "$ROOTFS" "$TMP/part2.ext4"
 "$B/fix-gamer-uid.sh" "$TMP/part2.ext4" "$ROOTFS"
 e2fsck -n "$TMP/part2.ext4"
@@ -64,8 +73,7 @@ tar -xf "$KERNEL_PKG" -C "$TMP" "usr/lib/modules/$KVER/Image"
 mv "$TMP/usr/lib/modules/$KVER/Image" "$TMP/Image"
 cp "$TMP/usr/lib/modules/$KVER/dtb/allwinner/$DTB.dtb" "$TMP/dtb.img"
 
-dd if=/dev/zero of="$TMP/part1.fat" bs=512 count=0 \
-  seek=$(( BOOT_SIZE_MB * 2048 )) conv=fsync status=none
+truncate -s $(( BOOT_SIZE_MB * 2048 * 512 )) "$TMP/part1.fat"
 mkfs.vfat -F 32 -n BOOT "$TMP/part1.fat"
 mmd -i "$TMP/part1.fat" ::/extlinux
 mcopy -i "$TMP/part1.fat" "$TMP/Image" ::/Image
