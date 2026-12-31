@@ -11,13 +11,14 @@ cat > /etc/hosts <<'EOF'
 ::1 localhost ip6-localhost ip6-loopback
 EOF
 
-# default user: gamer, no password. uid 1000 is pinned to match
+# default user: gamer, no password. uid/gid 1000 are pinned to match
 # mkimage.py's hardcoded home ownership. useradd -m is not used: its skel
 # copy fchowns each new file, which fails in the single-uid build namespace
 # and aborts the whole copy silently, leaving one empty file. The home is
 # created by hand until the build namespace maps more uids; the build
 # chowns the home back to gamer afterwards anyway.
-useradd -u 1000 -U -s /bin/bash gamer
+groupadd -g 1000 gamer
+useradd -u 1000 -g 1000 -N -s /bin/bash gamer
 passwd -d gamer
 install -dm700 /home/gamer
 cp -a --no-preserve=ownership /etc/skel/. /home/gamer/

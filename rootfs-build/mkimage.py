@@ -11,6 +11,7 @@ Usage: mkimage.py [rootfs] [outdir]
 """
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -49,13 +50,18 @@ def run(*cmd):
         sys.exit(e.returncode)
 
 
-def run_quiet(*cmd):
+def run_debugfs(*cmd):
     print("+", *cmd, flush=True)
-    try:
-        subprocess.run([str(c) for c in cmd], check=True,
-                       stdout=subprocess.DEVNULL)
-    except subprocess.CalledProcessError as e:
-        sys.exit(e.returncode)
+    result = subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
+    errors = [
+        line for line in result.stderr.splitlines()
+        if not line.startswith("debugfs ")
+    ]
+    if result.returncode or errors:
+        print(result.stdout, file=sys.stderr)
+        print(result.stderr, file=sys.stderr)
+        sys.exit(result.returncode or 1)
+    return result
 
 
 def quote_debugfs_path(path):
@@ -151,15 +157,27 @@ try:
     # uid 1000 in the image directly; debugfs edits it in place, no mount
     # needed. Batch the commands in a file — debugfs -f runs it whole.
     cmds = TMP / "gamer-uid.cmds"
+    gamer_paths = []
     with open(cmds, "w") as f:
         for dirpath, dirnames, filenames in os.walk(ROOTFS / "home/gamer"):
             for name in [dirpath] + [os.path.join(dirpath, n)
                                      for n in dirnames + filenames]:
                 rel = "/" + os.path.relpath(name, ROOTFS)
                 quoted = quote_debugfs_path(rel)
+                gamer_paths.append((rel, quoted))
                 f.write(f"set_inode_field {quoted} uid 1000\n")
                 f.write(f"set_inode_field {quoted} gid 1000\n")
-    run_quiet("debugfs", "-w", "-f", cmds, part2)
+    run_debugfs("debugfs", "-w", "-f", cmds, part2)
+    for rel, quoted in gamer_paths:
+        stat = run_debugfs("debugfs", "-R", f"stat {quoted}", part2)
+        ownership = re.search(
+            r"^\s*User:\s+(\d+)\s+Group:\s+(\d+)",
+            stat.stdout,
+            re.MULTILINE,
+        )
+        if ownership is None or ownership.groups() != ("1000", "1000"):
+            print(stat.stdout, file=sys.stderr)
+            die(f"debugfs ownership verification failed: {rel}")
     run("e2fsck", "-n", part2)
     run("dd", f"if={part2}", f"of={IMG}", "bs=512", f"seek={root_part_start}",
         "conv=fsync,notrunc", "status=none")
