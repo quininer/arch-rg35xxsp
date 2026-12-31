@@ -63,8 +63,9 @@ REPO_PKGS = [
     "iwd",
     "iw",
     "sudo",
-    "nano",
     "curl",
+    "helix",
+    "alacritty",
     "e2fsprogs",
     "dosfstools",
     "usbutils",
@@ -121,11 +122,17 @@ try:
             "(remove it manually, or build as root)")
     ROOTFS.mkdir(parents=True)
 
-    # Arch Wiki: install the base system (the host keyring, which carries the
-    # ALARM master keys, is copied into the target; -M keeps the host's
-    # mirrorlist out, we install our own below)
-    run("pacstrap", "-N", "-C", conf.name, "-M", ROOTFS, *REPO_PKGS)
-    run("pacstrap", "-N", "-C", conf.name, "-M", "-U", ROOTFS, *LOCAL_PKGS)
+    # -K initializes a fresh keyring. Populate it before pacstrap so ALARM
+    # packages can be verified too; -M keeps the host mirrorlist out.
+    target_gpg = ROOTFS / "etc/pacman.d/gnupg"
+    target_gpg.mkdir(parents=True)
+    run("unshare", "-U", "-r", "--", "pacman-key", "--gpgdir", target_gpg,
+        "--init")
+    run("unshare", "-U", "-r", "--", "pacman-key", "--gpgdir", target_gpg,
+        "--populate", "archlinux", "archlinuxarm")
+
+    run("pacstrap", "-N", "-K", "-C", conf.name, "-M", ROOTFS, *REPO_PKGS)
+    run("pacstrap", "-N", "-K", "-C", conf.name, "-M", "-U", ROOTFS, *LOCAL_PKGS)
 
     # Arch Wiki: configure the new system inside arch-chroot
     with open(B / "configure-rootfs.sh") as fi:
