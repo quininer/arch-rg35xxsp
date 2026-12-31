@@ -40,6 +40,10 @@ their `-N` unshare modes, so the build needs no privileges. The build
 pacman config (ALARM mirrors in
 `rootfs-build/mirrorlist`, shared package cache) is generated at run time.
 
+Run `build-rootfs.py` and `mkimage.py` as the same user: the image step's
+`mke2fs -d` sees the tree through the caller's namespace, and a mixed
+invocation fails on the files it cannot read.
+
 ## SD card image
 
 `mkimage.py` assembles the ROCKNIX H700 layout without loop devices

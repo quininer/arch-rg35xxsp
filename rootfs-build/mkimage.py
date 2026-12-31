@@ -77,6 +77,8 @@ for f in (KERNEL_PKG, UBOOT_PKG, DTB_PKG):
 
 if not ROOTFS.is_dir():
     die(f"rootfs not found: {ROOTFS} (build it with build-rootfs.py first)")
+if not (ROOTFS / "home/gamer").is_dir():
+    die(f"gamer home not found in rootfs: {ROOTFS / 'home/gamer'}")
 
 # KVER is the kernelrelease inside the packages; the file names carry
 # pkgver-pkgrel, which need not match it — fail early on drift
@@ -113,6 +115,7 @@ try:
     root_part_end = total_mb * 2048 - 1
 
     # sparse disk, msdos label, two primary partitions (as ROCKNIX)
+    IMG.unlink(missing_ok=True)
     IMG.touch()
     os.truncate(IMG, total_mb * 1024 * 1024)
     run("parted", "-s", IMG, "mklabel", "msdos")

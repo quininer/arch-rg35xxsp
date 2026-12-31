@@ -17,6 +17,7 @@ Usage: build-rootfs.py [rootfs]
 """
 import os
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -39,8 +40,15 @@ def run(*cmd, stdin=None):
 
 
 ROOTFS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else (WS / "target/rootfs").resolve()
-if not ROOTFS.is_relative_to(WS / "target"):
+if not ROOTFS.is_relative_to(WS / "target") or ROOTFS == WS / "target":
     die(f"rootfs must live under {WS / 'target'}: {ROOTFS}")
+if ROOTFS.exists() and not ROOTFS.is_dir():
+    die(f"rootfs path is not a directory: {ROOTFS}")
+
+NEEDED_TOOLS = ["pacstrap", "arch-chroot", "unshare", "curl"]
+missing = [t for t in NEEDED_TOOLS if shutil.which(t) is None]
+if missing:
+    die("missing tools: " + ", ".join(missing))
 
 
 # base system + essentials, from the ALARM repositories
@@ -129,18 +137,25 @@ try:
     with open(B / "configure-rootfs.sh") as fi:
         run("arch-chroot", "-N", ROOTFS, "/bin/bash", "-s", stdin=fi)
 
-    # the mirrorlist and the post-install fixups need the namespace root as
-    # well — the tree may be root-owned by now, and a plain user cannot
-    # chown to root — so pipe them into the chroot
+    # write the mirrorlist inside the chroot as well: it works regardless
+    # of what the tree is owned by at this point
     with open(B / "mirrorlist", "rb") as fi:
         run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
             "cat > /etc/pacman.d/mirrorlist", stdin=fi)
-    # the fixups need the namespace root; unmount the pseudo filesystems
-    # arch-chroot attached first so the recursive walk stays on the bare
-    # tree (chmod -R into procfs/sysfs fails on some nodes)
-    run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
-        "umount /proc /sys /dev /run /tmp 2>/dev/null; "
-        "chown -Rh root:root / && chmod -R u+r /")
+    # the fixups need a uid the plain user cannot chown to (chowning to
+    # root fails with EINVAL outside a namespace), and arch-chroot's own
+    # namespace binds proc/sys/run/tmp plus six individual device nodes
+    # into the tree — chown/chmod on those fail from inside as well. So
+    # run the fixups on the bare tree (arch-chroot's mounts are gone with
+    # its namespace) inside our own user namespace.
+    run("unshare", "-U", "-r", "--", "sh", "-c",
+        f"chown -Rh root:root {shlex.quote(str(ROOTFS))} && "
+        f"chmod -R u+r {shlex.quote(str(ROOTFS))}")
+
+    # configure must have created the gamer home; fail fast rather than
+    # producing a tree without it (mkimage.py checks again)
+    if not (ROOTFS / "home/gamer").is_dir():
+        die("configure did not create the gamer home")
 
     # SSH public key for the gamer user; password logins are disabled, so
     # without a key the image has no SSH access at all
@@ -149,9 +164,6 @@ try:
         sshpubkey = Path(sshpubkey)
         if not sshpubkey.is_file():
             die(f"BUILD_SSHPUBKEY is not a file: {sshpubkey}")
-        if not (ROOTFS / "home/gamer").is_dir():
-            die("configure did not create the gamer home — refusing to "
-                "build an image without it")
         # install inside the chroot: the home may be root-owned by now
         with open(sshpubkey, "rb") as fi:
             run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
