@@ -131,6 +131,7 @@ REPO_PKGS = [
     "sudo",
     "curl",
     "helix",
+    "htop",
     "alacritty",
     "e2fsprogs",
     "dosfstools",

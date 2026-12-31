@@ -18,11 +18,8 @@ KERNEL_PKG = package_path(
 DTB_PKG = package_path(
     "linux-rg35xxsp", "linux-rg35xxsp-dtbs", KERNEL_PKGVER, KERNEL_PKGREL
 )
-HEADERS_PKG = package_path(
-    "linux-rg35xxsp", "linux-rg35xxsp-headers", KERNEL_PKGVER, KERNEL_PKGREL
-)
 JOYPAD_PKG = package_path("rocknix-joypad", "rocknix-joypad", "ac1be0f", "2")
 UBOOT_PKG = package_path("u-boot-rg35xxsp", "u-boot-rg35xxsp", "2026.01", "2")
 QUIRKS_PKG = package_path("rg35xxsp-quirks", "rg35xxsp-quirks", "1", "3")
 
-LOCAL_PKGS = [KERNEL_PKG, DTB_PKG, HEADERS_PKG, JOYPAD_PKG, UBOOT_PKG, QUIRKS_PKG]
+LOCAL_PKGS = [KERNEL_PKG, DTB_PKG, JOYPAD_PKG, UBOOT_PKG, QUIRKS_PKG]

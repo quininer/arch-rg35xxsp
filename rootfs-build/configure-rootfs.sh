@@ -104,3 +104,52 @@ fi
 EOF
 chown gamer:gamer /home/gamer/.bash_profile
 chmod 644 /home/gamer/.bash_profile
+
+# zram0: disksize is 25% of RAM; mem_limit and lz4 follow ROCKNIX H700.
+install -dm755 /usr/local/bin
+cat > /usr/local/bin/rg35xxsp-zram <<'EOF'
+#!/bin/sh
+set -eu
+
+modprobe zsmalloc 2>/dev/null || true
+modprobe zram num_devices=1 2>/dev/null || true
+
+i=0
+while [ ! -b /dev/zram0 ] && [ "$i" -lt 50 ]; do
+    sleep 0.1
+    i=$((i + 1))
+done
+[ -b /dev/zram0 ] || exit 1
+
+if grep -q zram0 /proc/swaps; then
+    exit 0
+fi
+
+total_mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+total_mem_mb=$((total_mem_kb / 1024))
+zram_size_mb=$((total_mem_mb * 25 / 100))
+
+echo lz4 > /sys/block/zram0/comp_algorithm
+echo $((zram_size_mb * 1024 * 1024)) > /sys/block/zram0/disksize
+echo $((total_mem_mb / 2))M > /sys/block/zram0/mem_limit
+mkswap /dev/zram0 >/dev/null
+swapon -p 100 /dev/zram0
+EOF
+chmod 755 /usr/local/bin/rg35xxsp-zram
+
+cat > /etc/systemd/system/rg35xxsp-zram.service <<'EOF'
+[Unit]
+Description=Configure zram swap
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=swap.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/rg35xxsp-zram
+RemainAfterExit=yes
+
+[Install]
+WantedBy=swap.target
+EOF
+systemctl enable rg35xxsp-zram.service
