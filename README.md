@@ -60,6 +60,8 @@ Flash with `dd` (or balenaEtcher) and boot.
 - default user `gamer` (uid 1000), no password — the tty accepts it
   (the default pam stack carries nullok); `gamer` may run sudo;
   root login disabled
+- niri autostarts: tty1 logs `gamer` in and the login shell runs
+  `niri-session -l`; exiting niri drops back to the shell
 - SSH: `dropbear`, public-key logins only; the `gamer` authorized key
   comes from `BUILD_SSHPUBKEY` at build time, the host key is baked in
   at build time

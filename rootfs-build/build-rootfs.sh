@@ -38,6 +38,9 @@ REPO_PKGS=(
   mesa
   upower
   dbus
+  # CJK fonts and the niri Wayland compositor for the device UI
+  noto-fonts-cjk
+  niri
 )
 
 # device packages built locally; installed in one transaction so that

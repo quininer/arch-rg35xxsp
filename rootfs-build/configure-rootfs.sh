@@ -75,3 +75,22 @@ EOF
 # (the same key on every flashed card)
 install -dm700 /etc/dropbear
 dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key
+
+# niri autostart: log gamer in on tty1 and start the session from the
+# login shell (the Arch Wiki's getty recipe; when niri exits the shell
+# comes back, so the device stays usable without SSH)
+mkdir -p /etc/systemd/system/getty@tty1.service.d
+cat > /etc/systemd/system/getty@tty1.service.d/autologin.conf <<'EOF'
+[Service]
+ExecStart=
+ExecStart=-agetty --noreset --noclear --autologin gamer - ${TERM}
+EOF
+
+cat > /home/gamer/.bash_profile <<'EOF'
+# start the niri session on tty1 when no display server is running
+if [ -z "$WAYLAND_DISPLAY" ] && [ "$XDG_VTNR" = "1" ]; then
+  niri-session -l
+fi
+EOF
+chown gamer:gamer /home/gamer/.bash_profile
+chmod 644 /home/gamer/.bash_profile
