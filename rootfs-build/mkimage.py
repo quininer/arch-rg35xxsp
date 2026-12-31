@@ -61,8 +61,6 @@ for f in (KERNEL_PKG, UBOOT_PKG, DTB_PKG):
 
 if not ROOTFS.is_dir():
     die(f"rootfs not found: {ROOTFS} (build it with build-rootfs.py first)")
-if not os.access(B / "fix-gamer-uid.sh", os.X_OK):
-    die(f"not executable: {B / 'fix-gamer-uid.sh'}")
 
 # KVER is the kernelrelease inside the packages; the file names carry
 # pkgver-pkgrel, which need not match it — fail early on drift
@@ -114,7 +112,6 @@ try:
     os.truncate(part2, (root_part_end - root_part_start + 1) * 512)
     run("unshare", "-U", "-r", "mke2fs", "-q", "-F", "-t", "ext4", "-m", "0",
         "-L", ROOTFS_LABEL, "-d", ROOTFS, part2)
-    run(B / "fix-gamer-uid.sh", part2, ROOTFS)
     run("e2fsck", "-n", part2)
     run("dd", f"if={part2}", f"of={IMG}", "bs=512", f"seek={root_part_start}",
         "conv=fsync,notrunc", "status=none")

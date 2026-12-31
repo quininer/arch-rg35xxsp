@@ -10,7 +10,7 @@ echo rg35xxsp > /etc/hostname
 # skel copy fchowns each new file, which fails in the single-uid build
 # namespace and aborts the whole copy silently, leaving one empty file.
 # The home is created by hand until the build namespace maps more uids;
-# the image-level fixups restore the real ownership afterwards anyway.
+# the build chowns the home back to gamer afterwards anyway.
 useradd -s /bin/bash gamer
 passwd -d gamer
 install -dm700 /home/gamer

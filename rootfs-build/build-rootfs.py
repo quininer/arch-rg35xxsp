@@ -131,6 +131,13 @@ try:
     run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
         "chown -Rh root:root / && chmod -R u+r /")
 
+    # hand /home/gamer back to the gamer user (uid 1000): the all-root
+    # fixup above would otherwise leave it unusable for them; in a
+    # single-uid namespace the gamer uid is unmapped and the chown fails,
+    # but the home is owned by the caller there anyway
+    run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
+        "chown -R gamer:gamer /home/gamer || true")
+
     # SSH public key for the gamer user; password logins are disabled, so
     # without a key the image has no SSH access at all
     sshpubkey = os.environ.get("BUILD_SSHPUBKEY")
