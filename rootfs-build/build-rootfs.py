@@ -158,12 +158,10 @@ try:
         die("configure did not create the gamer home")
 
     # SSH public key for the gamer user; password logins are disabled, so
-    # without a key the image has no SSH access at all
+    # without a key the image has no SSH access at all. An unset or missing
+    # key is not fatal: just skip it.
     sshpubkey = os.environ.get("BUILD_SSHPUBKEY")
-    if sshpubkey:
-        sshpubkey = Path(sshpubkey)
-        if not sshpubkey.is_file():
-            die(f"BUILD_SSHPUBKEY is not a file: {sshpubkey}")
+    if sshpubkey and Path(sshpubkey).is_file():
         # install inside the chroot: the home may be root-owned by now
         with open(sshpubkey, "rb") as fi:
             run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
@@ -171,8 +169,8 @@ try:
                 "cat > /home/gamer/.ssh/authorized_keys && "
                 "chmod 600 /home/gamer/.ssh/authorized_keys", stdin=fi)
     else:
-        print("warning: BUILD_SSHPUBKEY unset; the image will have no SSH login",
-              file=sys.stderr)
+        print("warning: BUILD_SSHPUBKEY unset or not a file; the image "
+              "will have no SSH login", file=sys.stderr)
 finally:
     os.unlink(conf.name)
 
