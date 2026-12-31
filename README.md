@@ -47,14 +47,17 @@ neither the archive nor the image contains private key material.
 
 ## SD card image
 
-`mkimg` assembles the ROCKNIX H700 layout. The ext4 rootfs is extracted from
+`mkimg` assembles a ROCKNIX H700-style layout. The ext4 rootfs is extracted from
 the archive through a loop-mounted partition; the FAT boot partition is built
 as a bare file and merged with `dd`:
 
 - `u-boot-sunxi-with-spl.bin` at 8 KiB on the raw disk
 - FAT32 boot partition from sector 32768: `Image`, `dtb.img`,
-  `extlinux/extlinux.conf` (`root=LABEL=rootfs`)
+  `extlinux/extlinux.conf` (`root=PARTUUID=<disk-id>-02`)
 - ext4 rootfs after it
+
+The kernel's early root lookup does not support `root=LABEL=...`; the MSDOS
+partition UUID avoids depending on the MMC device number.
 
 Flash with `dd` (or balenaEtcher) and boot.
 

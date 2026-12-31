@@ -189,6 +189,12 @@ try:
         "ext4", root_part_start, root_part_end)
     run("parted", "-s", IMG, "set", "1", "boot", "on")
 
+    # The kernel's early root lookup accepts PARTUUID, not filesystem LABEL=.
+    with IMG.open("rb") as f:
+        f.seek(440)
+        disk_id = int.from_bytes(f.read(4), "little")
+    root_partuuid = f"{disk_id:08x}-02"
+
     # rootfs partition: format ext4, then extract the archive as root so
     # package ownership, ACLs and special files are preserved.
     part2 = TMP / "part2.ext4"
@@ -230,7 +236,7 @@ try:
         f"""LABEL rg35xxsp
   LINUX /Image
   FDT /dtb.img
-  APPEND root=LABEL={ROOTFS_LABEL} rw rootwait console=ttyS0,115200 console=tty0
+  APPEND root=PARTUUID={root_partuuid} rw rootwait console=ttyS0,115200 console=tty0
 """)
     run("mcopy", "-i", part1, TMP / "extlinux.conf", "::/extlinux/extlinux.conf")
     run("fsck.fat", "-n", part1)
