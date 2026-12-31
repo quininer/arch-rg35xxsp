@@ -193,8 +193,7 @@ try:
     loopdev = run_output("losetup", "--find", "--show", part2)
     run("mount", "-t", "ext4", loopdev, mountpoint)
     mount_attempted = True
-    run("bsdtar", "-xpf", ARCHIVE, "--numeric-owner",
-        "--exclude", "./etc/pacman.d/gnupg/S.*", "-C", mountpoint)
+    run("bsdtar", "-xpf", ARCHIVE, "--numeric-owner", "-C", mountpoint)
     mount_attempted, loopdev, cleanup_ok = cleanup_mount(
         mountpoint, loopdev, mount_attempted)
     if not cleanup_ok:

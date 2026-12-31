@@ -42,6 +42,8 @@ The build pacman config (ALARM mirrors in
 
 `mkrootfs` creates a compressed rootfs archive with `bsdtar`; `mkimg` extracts
 that archive into the image. Both scripts must run as root.
+`mkrootfs` removes pacman's private keyring before building the archive, so
+neither the archive nor the image contains private key material.
 
 ## SD card image
 

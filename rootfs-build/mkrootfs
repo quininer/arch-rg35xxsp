@@ -14,6 +14,7 @@ the archive is the input to mkimg.
 Usage: mkrootfs [rootfs]
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,10 @@ from package_files import LOCAL_PKGS
 
 B = Path(__file__).resolve().parent
 WS = B.parent
+GNUPG_PRIVATE = ("secring.gpg", "private-keys-v1.d", "openpgp-revocs.d")
+# remove_private_keyring deletes the keyring itself; only the agent sockets,
+# which it does not remove, need to be excluded from the archive.
+GNUPG_EXCLUDES = ["--exclude", "./etc/pacman.d/gnupg/S.*"]
 
 
 def die(msg):
@@ -43,17 +48,52 @@ def run_cleanup(*cmd):
     return subprocess.run([str(c) for c in cmd]).returncode == 0
 
 
+def mountpoints_under(path):
+    try:
+        lines = Path("/proc/self/mountinfo").read_text().splitlines()
+    except OSError as e:
+        die(f"cannot inspect mount namespace: {e}")
+    mounts = []
+    for line in lines:
+        fields = line.split()
+        mountpoint = Path(re.sub(r"\\([0-7]{3})",
+                                 lambda m: chr(int(m.group(1), 8)), fields[4]))
+        if mountpoint == path or path in mountpoint.parents:
+            mounts.append(mountpoint)
+    return mounts
+
+
+def remove_private_keyring(gpgdir):
+    if gpgdir.is_symlink() or gpgdir.resolve() != gpgdir:
+        die(f"pacman keyring path contains a symlink: {gpgdir}")
+    if mountpoints_under(gpgdir):
+        die(f"cannot clean mounted pacman keyring: {gpgdir}")
+    for name in GNUPG_PRIVATE:
+        path = gpgdir / name
+        try:
+            if path.is_symlink() or not path.is_dir():
+                path.unlink(missing_ok=True)
+            else:
+                shutil.rmtree(path)
+        except OSError as e:
+            die(f"cannot remove {path}: {e}")
+
+
 if os.geteuid() != 0:
     die("mkrootfs must be run as root")
 
 TARGET = (WS / "target").resolve()
-CACHE = TARGET / "cache"
+CACHE = (TARGET / "cache").resolve()
 ROOTFS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else TARGET / "rootfs"
 ARCHIVE = ROOTFS.with_name(ROOTFS.name + ".tar.zst")
 if not ROOTFS.is_relative_to(TARGET) or ROOTFS == TARGET:
     die(f"rootfs must live under {TARGET}: {ROOTFS}")
 if ROOTFS.exists() and not ROOTFS.is_dir():
     die(f"rootfs path is not a directory: {ROOTFS}")
+if not CACHE.is_relative_to(TARGET) or CACHE == TARGET:
+    die(f"cache must live under {TARGET}: {CACHE}")
+if CACHE.exists() and not CACHE.is_dir():
+    die(f"cache path is not a directory: {CACHE}")
 if ROOTFS == CACHE or CACHE.is_relative_to(ROOTFS):
     die(f"rootfs must not contain the package cache: {ROOTFS}")
 if not ARCHIVE.is_relative_to(TARGET) or ARCHIVE == TARGET:
@@ -140,8 +180,10 @@ Include = {B}/mirrorlist
 
 self_bind = False
 try:
-    if os.path.ismount(ROOTFS):
-        die(f"rootfs is already a mountpoint; unmount it first: {ROOTFS}")
+    stale_mounts = mountpoints_under(ROOTFS)
+    if stale_mounts:
+        die("rootfs or a descendant is already mounted; unmount it first: "
+            + ", ".join(str(p) for p in stale_mounts))
     ARCHIVE.unlink(missing_ok=True)
     try:
         shutil.rmtree(ROOTFS)
@@ -198,6 +240,10 @@ try:
         print("warning: BUILD_SSHPUBKEY unset or not a file; the image "
               "will have no SSH login", file=sys.stderr)
 
+    # pacman-key needs its master key while installing packages; remove the
+    # private key material before archiving the target.
+    remove_private_keyring(target_gpg)
+
 finally:
     cleanup_ok = True
     if self_bind:
@@ -217,8 +263,7 @@ archive_tmp.unlink(missing_ok=True)
 try:
     run("bsdtar", "--create", "--zstd", "--options",
         "compression-level=9", "--numeric-owner", "--xattrs", "--acls",
-        "--exclude", "./etc/pacman.d/gnupg/S.*", "-f", archive_tmp,
-        "-C", ROOTFS, ".")
+        *GNUPG_EXCLUDES, "-f", archive_tmp, "-C", ROOTFS, ".")
     archive_tmp.replace(ARCHIVE)
     print(f"rootfs archive built at: {ARCHIVE}")
 finally:
