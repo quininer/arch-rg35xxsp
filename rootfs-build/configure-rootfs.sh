@@ -77,10 +77,10 @@ ExecStart=
 ExecStart=/usr/bin/dropbear -F -P /run/dropbear.pid -R -s
 EOF
 
-# dropbear host keys: the package ships none; bake one in at build time
-# (the same key on every flashed card)
+# dropbear -R generates a per-device host key on first start; do not bake
+# a key into the image.
 install -dm700 /etc/dropbear
-dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key
+rm -f /etc/dropbear/dropbear_*_host_key
 
 # niri autostart: log gamer in on tty1 and start the session from the
 # login shell (the Arch Wiki's getty recipe; when niri exits the shell

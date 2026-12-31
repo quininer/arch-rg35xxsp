@@ -47,12 +47,15 @@ if os.geteuid() != 0:
     die("mkrootfs must be run as root")
 
 TARGET = (WS / "target").resolve()
+CACHE = TARGET / "cache"
 ROOTFS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else TARGET / "rootfs"
 ARCHIVE = ROOTFS.with_name(ROOTFS.name + ".tar.zst")
 if not ROOTFS.is_relative_to(TARGET) or ROOTFS == TARGET:
     die(f"rootfs must live under {TARGET}: {ROOTFS}")
 if ROOTFS.exists() and not ROOTFS.is_dir():
     die(f"rootfs path is not a directory: {ROOTFS}")
+if ROOTFS == CACHE or CACHE.is_relative_to(ROOTFS):
+    die(f"rootfs must not contain the package cache: {ROOTFS}")
 if not ARCHIVE.is_relative_to(TARGET) or ARCHIVE == TARGET:
     die(f"archive must live under {TARGET}: {ARCHIVE}")
 if ARCHIVE == ROOTFS or ARCHIVE.is_relative_to(ROOTFS):
@@ -73,6 +76,7 @@ os.unshare(os.CLONE_NEWNS)
 run("mount", "--make-rprivate", "/")
 
 ARCHIVE.parent.mkdir(parents=True, exist_ok=True)
+CACHE.mkdir(parents=True, exist_ok=True)
 archive_tmp = ARCHIVE.with_name(f".{ARCHIVE.name}.tmp.tar.zst")
 
 
@@ -120,7 +124,7 @@ Color
 SigLevel    = Required DatabaseOptional
 LocalFileSigLevel = Optional
 ParallelDownloads = 5
-CacheDir    = {WS}/target/cache
+CacheDir    = {CACHE}
 LogFile     = {WS}/target/pacman.log
 XferCommand = {shutil.which("curl") or "/usr/bin/curl"} -L -C - -f --retry 3 -o %o %u
 
@@ -156,11 +160,11 @@ try:
     run("pacman-key", "--gpgdir", target_gpg, "--populate",
         "archlinux", "archlinuxarm")
 
-    run("pacstrap", "-K", "-C", conf.name, "-M", ROOTFS, *REPO_PKGS)
-    run("pacstrap", "-K", "-C", conf.name, "-M", "-U", ROOTFS, *LOCAL_PKGS)
-
     run("mount", "--bind", ROOTFS, ROOTFS)
     self_bind = True
+
+    run("pacstrap", "-K", "-c", "-C", conf.name, "-M", ROOTFS, *REPO_PKGS)
+    run("pacstrap", "-K", "-c", "-C", conf.name, "-M", "-U", ROOTFS, *LOCAL_PKGS)
 
     # Arch Wiki: configure the new system inside arch-chroot
     with open(B / "configure-rootfs.sh") as fi:
@@ -194,17 +198,6 @@ try:
         print("warning: BUILD_SSHPUBKEY unset or not a file; the image "
               "will have no SSH login", file=sys.stderr)
 
-    if not run_cleanup("umount", "-R", ROOTFS):
-        die(f"cannot unmount rootfs self-bind: {ROOTFS}")
-    self_bind = False
-
-    archive_tmp.unlink(missing_ok=True)
-    run("bsdtar", "--create", "--zstd", "--options",
-        "compression-level=9", "--numeric-owner", "--xattrs", "--acls",
-        "--exclude", "./etc/pacman.d/gnupg/S.*", "-f", archive_tmp,
-        "-C", ROOTFS, ".")
-    archive_tmp.replace(ARCHIVE)
-    print(f"rootfs archive built at: {ARCHIVE}")
 finally:
     cleanup_ok = True
     if self_bind:
@@ -218,5 +211,17 @@ finally:
         print(f"rootfs: self-bind cleanup failed for {ROOTFS}", file=sys.stderr)
         if sys.exc_info()[0] is None:
             sys.exit(1)
+
+# The self-bind is gone before archiving.
+archive_tmp.unlink(missing_ok=True)
+try:
+    run("bsdtar", "--create", "--zstd", "--options",
+        "compression-level=9", "--numeric-owner", "--xattrs", "--acls",
+        "--exclude", "./etc/pacman.d/gnupg/S.*", "-f", archive_tmp,
+        "-C", ROOTFS, ".")
+    archive_tmp.replace(ARCHIVE)
+    print(f"rootfs archive built at: {ARCHIVE}")
+finally:
+    archive_tmp.unlink(missing_ok=True)
 
 print(f"rootfs built at: {ROOTFS}")
