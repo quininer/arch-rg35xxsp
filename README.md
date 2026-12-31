@@ -25,7 +25,7 @@ Build the device packages first (aarch64 host), in `linux-rg35xxsp/`,
 Then build the rootfs and image:
 
     rootfs-build/build-rootfs.py    # -> target/rootfs
-    rootfs-build/mkimage.py         # -> target/rg35xxsp-sdcard.img (+ .sha256)
+    sudo rootfs-build/mkimage.py    # -> target/rg35xxsp-sdcard.img (+ .sha256)
 
 `build-rootfs.py` injects an SSH public key for the `gamer` user from the
 file named by `BUILD_SSHPUBKEY`; password logins are disabled, so without
@@ -36,18 +36,19 @@ a key the image has no SSH access at all:
 `build-rootfs.py` follows the Arch Wiki installation flow: `pacstrap`
 installs the base system plus the device packages built above,
 `arch-chroot` configures the system (`configure-rootfs.sh`). Both run in
-their `-N` unshare modes, so the build needs no privileges. The build
-pacman config (ALARM mirrors in
+their `-N` unshare modes, so the rootfs installation needs no privileges.
+The build pacman config (ALARM mirrors in
 `rootfs-build/mirrorlist`, shared package cache) is generated at run time.
 
-Run `build-rootfs.py` and `mkimage.py` as the same user: the image step's
-`mke2fs -d` sees the tree through the caller's namespace, and a mixed
-invocation fails on the files it cannot read.
+`build-rootfs.py` can run as a regular user. `mkimage.py` must run as root
+(for example with `sudo`), because the rootfs can contain execute-only files
+that an unprivileged user cannot read.
 
 ## SD card image
 
-`mkimage.py` assembles the ROCKNIX H700 layout without loop devices
-(partitions are built as bare files and merged with `dd`):
+`mkimage.py` assembles the ROCKNIX H700 layout. The ext4 rootfs is populated
+through a loop-mounted partition; the FAT boot partition is built as a bare
+file and merged with `dd`:
 
 - `u-boot-sunxi-with-spl.bin` at 8 KiB on the raw disk
 - FAT32 boot partition from sector 32768: `Image`, `dtb.img`,

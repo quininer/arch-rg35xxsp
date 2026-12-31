@@ -4,14 +4,14 @@ H700 image layout: u-boot-sunxi-with-spl.bin at 8KiB (sector 16), a FAT32
 boot partition (kernel Image, dtb.img, extlinux/extlinux.conf) starting at
 sector 32768, and the ext4 rootfs after it.
 
-No loop devices or mounts here: the partitions are built as bare files
-(mke2fs -d, mkfs.vfat/mcopy) and merged into the disk image with dd.
+The ext4 rootfs is populated through a loop-mounted partition; the FAT boot
+partition is built as a bare file. Run as root so the complete rootfs can be
+read and its ownership can be normalized in the image.
 
 Usage: mkimage.py [rootfs] [outdir]
 """
 import hashlib
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +30,9 @@ def die(msg):
     print(msg, file=sys.stderr)
     sys.exit(1)
 
+
+if os.geteuid() != 0:
+    die("mkimage.py must be run as root")
 
 if not ROOTFS.is_relative_to(TARGET) or ROOTFS == TARGET:
     die(f"rootfs must live under {TARGET}: {ROOTFS}")
@@ -50,24 +53,15 @@ def run(*cmd):
         sys.exit(e.returncode)
 
 
-def run_debugfs(*cmd):
+def run_output(*cmd):
     print("+", *cmd, flush=True)
-    result = subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
-    errors = [
-        line for line in result.stderr.splitlines()
-        if not line.startswith("debugfs ")
-    ]
-    if result.returncode or errors:
-        print(result.stdout, file=sys.stderr)
-        print(result.stderr, file=sys.stderr)
-        sys.exit(result.returncode or 1)
-    return result
-
-
-def quote_debugfs_path(path):
-    if any(c in path for c in ('\n', '\r', '"')):
-        die(f"unsupported character in rootfs path: {path!r}")
-    return f'"{path}"'
+    try:
+        result = subprocess.run([str(c) for c in cmd], check=True,
+                                capture_output=True, text=True)
+    except subprocess.CalledProcessError as e:
+        print(e.stderr, file=sys.stderr)
+        sys.exit(e.returncode)
+    return result.stdout.strip()
 
 
 def human(nbytes):
@@ -85,8 +79,9 @@ BOOT_PART_START = 32768          # sectors; u-boot lives before this, at sector 
 BOOT_SIZE_MB = 256
 ROOTFS_LABEL = "rootfs"
 
-NEEDED_TOOLS = ["parted", "mke2fs", "e2fsck", "debugfs", "mkfs.vfat",
-                "fsck.fat", "mcopy", "mmd", "dd", "tar", "unshare"]
+NEEDED_TOOLS = ["parted", "mke2fs", "e2fsck", "mkfs.vfat",
+                "fsck.fat", "mcopy", "mmd", "dd", "tar", "zstd",
+                "rsync", "losetup", "mount", "umount"]
 missing = [t for t in NEEDED_TOOLS if shutil.which(t) is None]
 if missing:
     die("missing tools: " + ", ".join(missing))
@@ -146,38 +141,41 @@ try:
         "ext4", root_part_start, root_part_end)
     run("parted", "-s", IMG, "set", "1", "boot", "on")
 
-    # rootfs partition: ext4 straight from the tree
+    # rootfs partition: format ext4, then populate it through a loop mount.
+    # rsync normalizes ownership in the image without changing ROOTFS.
     part2 = TMP / "part2.ext4"
     part2.touch()
     os.truncate(part2, (root_part_end - root_part_start + 1) * 512)
-    run("unshare", "-U", "-r", "mke2fs", "-q", "-F", "-t", "ext4", "-m", "0",
-        "-L", ROOTFS_LABEL, "-d", ROOTFS, part2)
-    # the build user's uid is not the device's gamer uid (1000), and the
-    # namespace does not map it either, so hand the gamer home back to
-    # uid 1000 in the image directly; debugfs edits it in place, no mount
-    # needed. Batch the commands in a file — debugfs -f runs it whole.
-    cmds = TMP / "gamer-uid.cmds"
-    gamer_paths = []
-    with open(cmds, "w") as f:
-        for dirpath, dirnames, filenames in os.walk(ROOTFS / "home/gamer"):
-            for name in [dirpath] + [os.path.join(dirpath, n)
-                                     for n in dirnames + filenames]:
-                rel = "/" + os.path.relpath(name, ROOTFS)
-                quoted = quote_debugfs_path(rel)
-                gamer_paths.append((rel, quoted))
-                f.write(f"set_inode_field {quoted} uid 1000\n")
-                f.write(f"set_inode_field {quoted} gid 1000\n")
-    run_debugfs("debugfs", "-w", "-f", cmds, part2)
-    for rel, quoted in gamer_paths:
-        stat = run_debugfs("debugfs", "-R", f"stat {quoted}", part2)
-        ownership = re.search(
-            r"^\s*User:\s+(\d+)\s+Group:\s+(\d+)",
-            stat.stdout,
-            re.MULTILINE,
-        )
-        if ownership is None or ownership.groups() != ("1000", "1000"):
-            print(stat.stdout, file=sys.stderr)
-            die(f"debugfs ownership verification failed: {rel}")
+    run("mke2fs", "-q", "-F", "-t", "ext4", "-m", "0",
+        "-L", ROOTFS_LABEL, part2)
+    mountpoint = TMP / "rootfs-mnt"
+    mountpoint.mkdir()
+    loopdev = None
+    mounted = False
+    try:
+        loopdev = run_output("losetup", "--find", "--show", part2)
+        run("mount", "-t", "ext4", loopdev, mountpoint)
+        mounted = True
+        run("rsync", "-aHAX", "--numeric-ids", "--chown=0:0",
+            f"{ROOTFS}/", f"{mountpoint}/")
+        run("chown", "-R", "-h", "1000:1000", mountpoint / "home/gamer")
+        for dirpath, dirnames, filenames in os.walk(mountpoint):
+            for target in [dirpath] + [
+                    os.path.join(dirpath, n) for n in dirnames + filenames]:
+                st = os.lstat(target)
+                rel = os.path.relpath(target, mountpoint)
+                expected = 1000 if rel == "home/gamer" or rel.startswith(
+                    "home/gamer/") else 0
+                if (st.st_uid, st.st_gid) != (expected, expected):
+                    die(f"ownership mismatch: {target} is "
+                        f"{st.st_uid}:{st.st_gid}, expected {expected}")
+    finally:
+        try:
+            if mounted:
+                run("umount", mountpoint)
+        finally:
+            if loopdev:
+                run("losetup", "-d", loopdev)
     run("e2fsck", "-n", part2)
     run("dd", f"if={part2}", f"of={IMG}", "bs=512", f"seek={root_part_start}",
         "conv=fsync,notrunc", "status=none")

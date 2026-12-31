@@ -8,16 +8,15 @@ Follows the Arch Wiki installation guide, using its standard tools:
   3. mkimage.py assembles the SD card image (partitions, filesystems and
      bootloader -- the wiki's post-install steps adapted to file images)
 
-Everything runs rootless: pacstrap and arch-chroot use their -N unshare
-modes, which map the calling user to root inside their own namespace, so
-the build needs no privileges. The ALARM sync databases live inside the
+The rootfs installation runs rootless: pacstrap and arch-chroot use their -N
+unshare modes, which map the calling user to root inside their own namespace, so
+the installation needs no privileges. The ALARM sync databases live inside the
 target rootfs (self-contained).
 
 Usage: build-rootfs.py [rootfs]
 """
 import os
 import shutil
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -143,16 +142,6 @@ try:
     with open(B / "mirrorlist", "rb") as fi:
         run("arch-chroot", "-N", ROOTFS, "/bin/sh", "-c",
             "cat > /etc/pacman.d/mirrorlist", stdin=fi)
-    # the fixups need a uid the plain user cannot chown to (chowning to
-    # root fails with EINVAL outside a namespace), and arch-chroot's own
-    # namespace binds proc/sys/run/tmp plus six individual device nodes
-    # into the tree — chown/chmod on those fail from inside as well. So
-    # run the fixups on the bare tree (arch-chroot's mounts are gone with
-    # its namespace) inside our own user namespace.
-    run("unshare", "-U", "-r", "--", "sh", "-c",
-        f"chown -Rh root:root {shlex.quote(str(ROOTFS))} && "
-        f"chmod -R u+r {shlex.quote(str(ROOTFS))}")
-
     # configure must have created the gamer home; fail fast rather than
     # producing a tree without it (mkimage.py checks again)
     if not (ROOTFS / "home/gamer").is_dir():
