@@ -111,18 +111,16 @@ ROOTFS_LABEL = "rootfs"
 
 NEEDED_TOOLS = ["parted", "mke2fs", "e2fsck", "mkfs.vfat",
                 "fsck.fat", "mcopy", "mmd", "dd", "tar", "zstd",
-                "bsdtar", "losetup", "mount", "umount", "unshare"]
+                "bsdtar", "losetup", "mount", "umount"]
 missing = [t for t in NEEDED_TOOLS if shutil.which(t) is None]
 if missing:
     die("missing tools: " + ", ".join(missing))
 
-# Keep loop mounts out of the caller's mount namespace.
-if os.environ.get("RG35XXSP_PRIVATE_MOUNT_NS") != "1":
-    os.environ["RG35XXSP_PRIVATE_MOUNT_NS"] = "1"
-    os.execvp("unshare", [
-        "unshare", "--mount", "--propagation", "private", "--fork", "--",
-        sys.executable, str(Path(__file__).resolve()), *sys.argv[1:],
-    ])
+# Enter a new mount namespace before any loop mounts.
+if not hasattr(os, "unshare") or not hasattr(os, "CLONE_NEWNS"):
+    die("Python os.unshare with CLONE_NEWNS is required")
+os.unshare(os.CLONE_NEWNS)
+run("mount", "--make-rprivate", "/")
 
 for f in (KERNEL_PKG, UBOOT_PKG, DTB_PKG):
     if not f.is_file():

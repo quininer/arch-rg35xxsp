@@ -31,7 +31,7 @@ Then build the rootfs and image:
 file named by `BUILD_SSHPUBKEY`; password logins are disabled, so without
 a key the image has no SSH access at all:
 
-    sudo env BUILD_SSHPUBKEY=~/.ssh/id_ed25519.pub rootfs-build/mkrootfs
+    sudo env BUILD_SSHPUBKEY="$HOME/.ssh/id_ed25519.pub" rootfs-build/mkrootfs
 
 `mkrootfs` follows the Arch Wiki installation flow: `pacstrap`
 installs the base system plus the device packages built above,

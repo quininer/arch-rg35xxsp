@@ -38,6 +38,11 @@ def run(*cmd, stdin=None):
         sys.exit(e.returncode)
 
 
+def run_cleanup(*cmd):
+    print("+", *cmd, flush=True)
+    return subprocess.run([str(c) for c in cmd]).returncode == 0
+
+
 if os.geteuid() != 0:
     die("mkrootfs must be run as root")
 
@@ -55,10 +60,17 @@ if ARCHIVE == ROOTFS or ARCHIVE.is_relative_to(ROOTFS):
 if ARCHIVE.exists() and not ARCHIVE.is_file():
     die(f"archive path is not a file: {ARCHIVE}")
 
-NEEDED_TOOLS = ["pacstrap", "arch-chroot", "pacman-key", "bsdtar", "curl"]
+NEEDED_TOOLS = ["pacstrap", "arch-chroot", "pacman-key", "bsdtar", "curl",
+                "mount", "umount"]
 missing = [t for t in NEEDED_TOOLS if shutil.which(t) is None]
 if missing:
     die("missing tools: " + ", ".join(missing))
+
+# Enter a new mount namespace before any pacstrap/arch-chroot mounts.
+if not hasattr(os, "unshare") or not hasattr(os, "CLONE_NEWNS"):
+    die("Python os.unshare with CLONE_NEWNS is required")
+os.unshare(os.CLONE_NEWNS)
+run("mount", "--make-rprivate", "/")
 
 ARCHIVE.parent.mkdir(parents=True, exist_ok=True)
 archive_tmp = ARCHIVE.with_name(f".{ARCHIVE.name}.tmp.tar.zst")
@@ -122,7 +134,11 @@ Include = {B}/mirrorlist
 Include = {B}/mirrorlist
 """)
 
+self_bind = False
 try:
+    if os.path.ismount(ROOTFS):
+        die(f"rootfs is already a mountpoint; unmount it first: {ROOTFS}")
+    ARCHIVE.unlink(missing_ok=True)
     try:
         shutil.rmtree(ROOTFS)
     except FileNotFoundError:
@@ -143,6 +159,9 @@ try:
     run("pacstrap", "-K", "-C", conf.name, "-M", ROOTFS, *REPO_PKGS)
     run("pacstrap", "-K", "-C", conf.name, "-M", "-U", ROOTFS, *LOCAL_PKGS)
 
+    run("mount", "--bind", ROOTFS, ROOTFS)
+    self_bind = True
+
     # Arch Wiki: configure the new system inside arch-chroot
     with open(B / "configure-rootfs.sh") as fi:
         run("arch-chroot", ROOTFS, "/bin/bash", "-s", stdin=fi)
@@ -161,8 +180,10 @@ try:
     # without a key the image has no SSH access at all. An unset or missing
     # key is not fatal: just skip it.
     sshpubkey = os.environ.get("BUILD_SSHPUBKEY")
-    if sshpubkey and Path(sshpubkey).is_file():
-        with open(sshpubkey, "rb") as fi:
+    if sshpubkey:
+        sshpubkey = Path(sshpubkey).expanduser()
+    if sshpubkey and sshpubkey.is_file():
+        with sshpubkey.open("rb") as fi:
             run("arch-chroot", ROOTFS, "/bin/sh", "-c",
                 "install -dm700 -o gamer -g gamer /home/gamer/.ssh && "
                 "install -m600 -o gamer -g gamer /dev/null "
@@ -173,6 +194,10 @@ try:
         print("warning: BUILD_SSHPUBKEY unset or not a file; the image "
               "will have no SSH login", file=sys.stderr)
 
+    if not run_cleanup("umount", "-R", ROOTFS):
+        die(f"cannot unmount rootfs self-bind: {ROOTFS}")
+    self_bind = False
+
     archive_tmp.unlink(missing_ok=True)
     run("bsdtar", "--create", "--zstd", "--options",
         "compression-level=9", "--numeric-owner", "--xattrs", "--acls",
@@ -181,7 +206,17 @@ try:
     archive_tmp.replace(ARCHIVE)
     print(f"rootfs archive built at: {ARCHIVE}")
 finally:
+    cleanup_ok = True
+    if self_bind:
+        if run_cleanup("umount", "-R", ROOTFS):
+            self_bind = False
+        else:
+            cleanup_ok = False
     os.unlink(conf.name)
     archive_tmp.unlink(missing_ok=True)
+    if not cleanup_ok:
+        print(f"rootfs: self-bind cleanup failed for {ROOTFS}", file=sys.stderr)
+        if sys.exc_info()[0] is None:
+            sys.exit(1)
 
 print(f"rootfs built at: {ROOTFS}")
