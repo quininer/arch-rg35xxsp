@@ -8,11 +8,13 @@
 #   3. mkimage.sh assembles the SD card image (partitions, filesystems and
 #      bootloader -- the wiki's post-install steps adapted to file images)
 #
-# As root this is the plain wiki flow. As an unprivileged user both tools
-# switch to their -N unshare modes (a user namespace maps the calling user
-# to root); the outer namespace lets the build remove and fix up files the
-# plain user cannot touch. The ALARM sync databases live inside the target
-# rootfs (self-contained).
+# As root this is the plain wiki flow. As an unprivileged user the build
+# runs inside one "unshare -U -r -m" namespace (mapping the calling user to
+# root), which also allows removing and fixing up files the plain user
+# cannot touch; inside it, pacstrap and arch-chroot run in their plain form
+# — their -N modes unshare again, and a nested namespace cannot write its
+# uid_map here. The ALARM sync databases live inside the target rootfs
+# (self-contained).
 set -eu
 
 B="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -116,10 +118,10 @@ else
     rm -rf '$ROOTFS'
     mkdir -p '$ROOTFS'
 
-    pacstrap -N -C '$conf' -M '$ROOTFS' ${REPO_PKGS[*]}
-    pacstrap -N -C '$conf' -M -U '$ROOTFS' ${LOCAL_PKGS[*]}
+    pacstrap -C '$conf' -M '$ROOTFS' ${REPO_PKGS[*]}
+    pacstrap -C '$conf' -M -U '$ROOTFS' ${LOCAL_PKGS[*]}
 
-    arch-chroot -N '$ROOTFS' /bin/bash -s < '$B/configure-rootfs.sh'
+    arch-chroot '$ROOTFS' /bin/bash -s < '$B/configure-rootfs.sh'
 
     cp '$B/mirrorlist' '$ROOTFS/etc/pacman.d/mirrorlist'
 
