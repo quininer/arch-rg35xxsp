@@ -40,9 +40,6 @@ their `-N` unshare modes, so the build needs no privileges. The build
 pacman config (ALARM mirrors in
 `rootfs-build/mirrorlist`, shared package cache) is generated at run time.
 
-Optionally `rootfs-build/package-rootfs.sh` additionally produces a rootfs
-tarball and a standalone ext4 image.
-
 ## SD card image
 
 `mkimage.py` assembles the ROCKNIX H700 layout without loop devices
