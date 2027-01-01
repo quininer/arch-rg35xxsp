@@ -11,7 +11,12 @@ mkentry() {
   dir="$DB/$name-$ver"
   mkdir -p "$dir"
   cat > "$dir/desc" <<EOF
-%VERSION%$ver
+%NAME%
+$name
+
+%VERSION%
+$ver
+
 %DESC%fake entry for offline makepkg builds
 %ARCH%aarch64
 %SIZE%0
