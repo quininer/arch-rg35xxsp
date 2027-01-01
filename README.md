@@ -88,3 +88,7 @@ Flash with `dd` (or balenaEtcher) and boot.
   `amixer`). ROCKNIX's H700 `audiolatency=64` is a RetroArch setting; this
   image does not ship RetroArch, so no RetroArch configuration is generated
 - `LANG=en_US.UTF-8`, machine-id generated on first boot
+
+# Thanks
+
+* Most of patches and optimisations come from [rocknix](https://github.com/ROCKNIX/distribution)
