@@ -63,10 +63,18 @@ Include = /etc/pacman.d/mirrorlist
 Include = /etc/pacman.d/mirrorlist
 PACMAN
 
-# enable network + ssh + wifi + the WiFi probe retry on boot; the dbus
-# broker (for upower) comes enabled with its package's vendor symlinks
-systemctl enable dhcpcd dropbear iwd rg35xxsp-wifi-retry
-systemctl enable systemd-timesyncd
+# iwd provides WiFi and DHCP; systemd-resolved provides DNS.
+install -dm755 /etc/iwd
+cat > /etc/iwd/main.conf <<'EOF'
+[General]
+EnableNetworkConfiguration=true
+
+[Network]
+NameResolvingService=systemd
+EOF
+ln -sfn /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+systemctl enable dropbear iwd rg35xxsp-wifi-retry
+systemctl enable systemd-resolved systemd-timesyncd
 
 # key-only SSH: dropbear has no config file, so repeat the unit's
 # ExecStart with -s (disable password logins) added

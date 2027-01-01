@@ -139,7 +139,6 @@ archive_tmp = ARCHIVE.with_name(f".{ARCHIVE.name}.tmp.tar.zst")
 REPO_PKGS = [
     "base",
     "kmod",
-    "dhcpcd",
     "dropbear",
     "iwd",
     "iw",

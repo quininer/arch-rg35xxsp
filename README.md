@@ -71,8 +71,8 @@ Flash with `dd` (or balenaEtcher) and boot.
 - SSH: `dropbear`, public-key logins only; the `gamer` authorized key
   comes from `BUILD_SSHPUBKEY` at build time, and `dropbear -R` generates
   a per-device host key on first boot
-- network: `dhcpcd` + `iwd`; WiFi power save is switched off by a udev
-  rule (`iw`)
+- network: `iwd` with built-in DHCP and `systemd-resolved`; WiFi power save is
+  switched off by a udev rule (`iw`)
 - GPU acceleration: kernel `panfrost` with `mesa`
 - battery state: `upower`, started on demand over D-Bus (the dbus broker
   is enabled with its package)
