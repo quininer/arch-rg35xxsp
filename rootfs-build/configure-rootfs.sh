@@ -114,6 +114,13 @@ EOF
 chown gamer:gamer /home/gamer/.bash_profile
 chmod 644 /home/gamer/.bash_profile
 
+# PipeWire audio: enable the user services for all users. --global puts the
+# enablement symlinks in /etc/systemd/user, so the systemd user instance
+# started at gamer's login picks them up (pipewire.service also pulls in
+# pipewire.socket via its Also=). pipewire-alsa only redirects the PCM
+# playback path; the suspend hook's amixer still talks to the hardware card.
+systemctl --global enable pipewire.service pipewire-pulse.service wireplumber.service
+
 # zram0: disksize is 25% of RAM; mem_limit and lz4 follow ROCKNIX H700.
 install -dm755 /usr/local/bin
 cat > /usr/local/bin/rg35xxsp-zram <<'EOF'

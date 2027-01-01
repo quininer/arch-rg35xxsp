@@ -162,6 +162,14 @@ REPO_PKGS = [
     "noto-fonts",
     "noto-fonts-cjk",
     "niri",
+    # PipeWire audio stack: wireplumber session manager, ALSA/Pulse compat so
+    # emulators and desktop apps route through PipeWire, rtkit for realtime
+    # priority. The suspend hook keeps driving the hardware card via amixer.
+    "pipewire",
+    "pipewire-alsa",
+    "pipewire-pulse",
+    "wireplumber",
+    "rtkit",
 ]
 
 # device packages built locally; installed in one transaction so that
