@@ -226,14 +226,15 @@ try:
     run("pacstrap", "-K", "-c", "-C", conf.name, "-M", ROOTFS, *REPO_PKGS)
     run("pacstrap", "-K", "-c", "-C", conf.name, "-M", "-U", ROOTFS, *LOCAL_PKGS)
 
-    # Arch Wiki: configure the new system inside arch-chroot
+    # Arch Wiki: configure the new system inside arch-chroot. -r keeps the
+    # host resolv.conf from being bind-mounted over the target's symlink.
     with open(B / "configure-rootfs.sh") as fi:
-        run("arch-chroot", ROOTFS, "/bin/bash", "-s", stdin=fi)
+        run("arch-chroot", "-r", ROOTFS, "/bin/bash", "-s", stdin=fi)
 
     # write the mirrorlist inside the chroot as well: it works regardless
     # of what the tree is owned by at this point
     with open(B / "mirrorlist", "rb") as fi:
-        run("arch-chroot", ROOTFS, "/bin/sh", "-c",
+        run("arch-chroot", "-r", ROOTFS, "/bin/sh", "-c",
             "cat > /etc/pacman.d/mirrorlist", stdin=fi)
     # configure must have created the gamer home; fail fast rather than
     # producing a tree without it (mkimg checks again)
@@ -248,7 +249,7 @@ try:
         sshpubkey = Path(sshpubkey).expanduser()
     if sshpubkey and sshpubkey.is_file():
         with sshpubkey.open("rb") as fi:
-            run("arch-chroot", ROOTFS, "/bin/sh", "-c",
+            run("arch-chroot", "-r", ROOTFS, "/bin/sh", "-c",
                 "install -dm700 -o gamer -g gamer /home/gamer/.ssh && "
                 "install -m600 -o gamer -g gamer /dev/null "
                 "/home/gamer/.ssh/authorized_keys && "

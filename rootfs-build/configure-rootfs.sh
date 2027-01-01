@@ -1,6 +1,6 @@
 #!/bin/bash
 # Configure a freshly pacstrapped rootfs, Arch Wiki style. mkrootfs pipes
-# this into "arch-chroot <rootfs> /bin/bash -s"; arch-chroot attaches
+# this into "arch-chroot -r <rootfs> /bin/bash -s"; arch-chroot attaches
 # proc/sys/dev/run/tmp itself, so this script only contains the configuration
 # that runs inside the chroot.
 set -eu
