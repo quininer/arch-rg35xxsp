@@ -1,0 +1,41 @@
+# Maintainer: quininer
+#
+# uinput remapper for the Anbernic RG35XX SP built-in gamepad: the joypad
+# reports BTN_* evdev codes that the Wayland keyboard path cannot carry
+# (no keysym, keycode > 255), so ordinary apps never see them. The daemon
+# reads the joypad device without grabbing it (SDL games keep working) and
+# re-emits plain KEY_* codes on a uinput virtual keyboard.
+
+pkgname=rg35xxsp-keymap
+pkgver=1
+pkgrel=1
+pkgdesc='Remap RG35XX SP gamepad buttons to keyboard keys via uinput'
+url='https://github.com/ROCKNIX/distribution'
+arch=(aarch64)
+license=(GPL-2.0-only)
+makedepends=(rust)
+options=(
+  !debug
+)
+
+source=(
+  Cargo.toml
+  keymap.rs
+  rg35xxsp-keymap.service
+)
+b2sums=('660c385f6278df9357e74e6b69818b3434218c00880eacbff27a6c752e52ccd57029aa5743772ce8f6fc32e764f22a1c3094b883f287fd4cbfe1783a2b8e61bd'
+        'f9130cc373ea6cef064e2568549665c8083cd547f437b35458cdf74da5ffbbd6a63062b9c7bd7a375169ece6a6524b083d05cd8598529d29eb2e81f35f1fcf68'
+        'f2afad71190b51d278b4df1ecefd7c90c10f42d2784a89b802771b1e41c816e509c92c7085b0389788bb92dafe611ef6a8a2c5292edc8219546771ce2f6b9827')
+
+build() {
+  cargo build --release
+}
+
+package() {
+  install -Dm755 target/release/rg35xxsp-keymap \
+      "$pkgdir/usr/bin/rg35xxsp-keymap"
+  install -Dm644 rg35xxsp-keymap.service \
+      "$pkgdir/usr/lib/systemd/system/rg35xxsp-keymap.service"
+}
+
+# vim:set ts=2 sts=2 sw=2 et:

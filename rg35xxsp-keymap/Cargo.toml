@@ -1,0 +1,13 @@
+[package]
+name = "rg35xxsp-keymap"
+version = "1.0.0"
+edition = "2021"
+
+[[bin]]
+name = "rg35xxsp-keymap"
+path = "keymap.rs"
+
+[dependencies]
+anyhow = "1"
+argh = "0.1"
+libc = "0.2"

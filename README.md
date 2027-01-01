@@ -12,12 +12,14 @@ Arch Linux ARM (aarch64) for the Anbernic RG35XX SP handheld
 | `u-boot-rg35xxsp/`          | U-Boot 2026.01 with SPL, DDR4 defconfig               |
 | `rocknix-joypad/`           | ROCKNIX ADC joypad driver (out-of-tree kernel module) |
 | `rg35xxsp-quirks/`          | device quirks and tuning (WiFi probe retry, perf)    |
+| `rg35xxsp-keymap/`          | uinput daemon: built-in gamepad buttons as keys      |
 | `rootfs-build/`             | rootfs and SD card image build                        |
 
 ## Build
 
 Build the device packages first (aarch64 host), in `linux-rg35xxsp/`,
-`u-boot-rg35xxsp/`, `rocknix-joypad/`, `rg35xxsp-quirks/`:
+`u-boot-rg35xxsp/`, `rocknix-joypad/`, `rg35xxsp-quirks/`,
+`rg35xxsp-keymap/`:
 
     makepkg -s     # the kernel additionally needs -C (cleanbuild), see
                    # linux-rg35xxsp/README.md
@@ -81,11 +83,14 @@ Flash with `dd` (or balenaEtcher) and boot.
   GPU devfreq cap 600 MHz by default (`GPU_OVERCLOCK=1` selects 648 MHz),
   CPU boost off by default (`TURBO_MODE=1` enables it), THP, glibc and
   ROCKNIX-style VM/KSM low-memory tuning
+- `rg35xxsp-keymap`: uinput daemon remapping the built-in gamepad's
+  `BTN_*` buttons (which cannot travel the Wayland keyboard path) to
+  plain `KEY_*` keys, so ordinary apps receive them as key presses
 - system suspend: PSCI `SYSTEM_SUSPEND` runs an SRAM stub embedded in
   the bootloader's BL31 (DRAM keeps its contents across suspend)
 - H700 suspend defaults to `mem`; the sleep hook mutes the DAC, turns off
-  the LEDs, resets the RTL8821CS Wi-Fi driver and restarts iwd after
-  resume, and restores the USB gadget (`alsa-utils` provides `amixer`).
+  the LEDs, rfkills the Wi-Fi around suspend (ROCKNIX style), and
+  restores the USB gadget (`alsa-utils` provides `amixer`).
   ROCKNIX's H700 `audiolatency=64` is a RetroArch setting; this image does
   not ship RetroArch, so no RetroArch configuration is generated
 - `LANG=en_US.UTF-8`, machine-id generated on first boot

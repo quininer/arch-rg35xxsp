@@ -74,7 +74,7 @@ EnableNetworkConfiguration=true
 NameResolvingService=systemd
 EOF
 ln -sfn /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
-systemctl enable dropbear iwd rg35xxsp-wifi-retry
+systemctl enable dropbear iwd rg35xxsp-wifi-retry rg35xxsp-keymap
 systemctl enable systemd-resolved systemd-timesyncd
 
 # key-only SSH: dropbear has no config file, so repeat the unit's
