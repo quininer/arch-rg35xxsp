@@ -84,9 +84,10 @@ Flash with `dd` (or balenaEtcher) and boot.
 - system suspend: PSCI `SYSTEM_SUSPEND` runs an SRAM stub embedded in
   the bootloader's BL31 (DRAM keeps its contents across suspend)
 - H700 suspend defaults to `mem`; the sleep hook mutes the DAC, turns off
-  the LEDs, and restores the USB gadget after resume (`alsa-utils` provides
-  `amixer`). ROCKNIX's H700 `audiolatency=64` is a RetroArch setting; this
-  image does not ship RetroArch, so no RetroArch configuration is generated
+  the LEDs, reloads the RTL8821CS Wi-Fi driver and restarts iwd after
+  resume, and restores the USB gadget (`alsa-utils` provides `amixer`).
+  ROCKNIX's H700 `audiolatency=64` is a RetroArch setting; this image does
+  not ship RetroArch, so no RetroArch configuration is generated
 - `LANG=en_US.UTF-8`, machine-id generated on first boot
 
 # Thanks

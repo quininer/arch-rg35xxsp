@@ -12,12 +12,13 @@
 # - THP defrag/shmem tuning and glibc hugepage malloc off for 1 GB of RAM
 # - WiFi power save off (RTL8821C drops connections with it enabled)
 # - ROCKNIX-style VM/KSM tuning and configurable GPU overclock/CPU boost
-# - H700 suspend defaults, DAC mute, LED and USB gadget recovery
+# - H700 suspend defaults, DAC mute, LED, RTL8821CS Wi-Fi reload and
+#   USB gadget recovery
 
 pkgbase=rg35xxsp-quirks
 pkgname=($pkgbase)
 pkgver=1
-pkgrel=5
+pkgrel=6
 pkgdesc='Device quirks and tuning for the Anbernic RG35XX SP (Allwinner H700)'
 url='https://github.com/ROCKNIX/distribution'
 arch=(aarch64)
@@ -59,7 +60,7 @@ b2sums=('9323e6333de3a42c5b52d81e9a4cc7999e5852baed38a926bbcac244714099e17a42869
         '57ab1d9b5d1ffd7f05ef03f9522eac7f051d766a96f65dd63082447975734a0041a4a7ba3a918cc4f1a30de86c7535e357031e2bf2d1f1defd02ce709da150c9'
         'dc3f566ad7f3653d24c14c2da21c7a73bea58ea46d109c75b6abdb1233252ff8be6e88eb678050e6db94bc0c52a12dd5f5faaa721f9618c1de80639fd6dedecb'
         '6c1aff871320d015bfa45d1fdc224c000f64cf00840e6079c92ba4bb883c05e383ea13ddb11bc3c41a9ff11af343b914223d852a3efe00d93398ee4067f17a61'
-        '576364cf715d5af4ee36651557724fa1903cfafc3e09bc001b54bcffed2eceb156d06fced89416464a42cb921aeca7f28f4d884d0c42f47e3adafb7267ee0dd5'
+        '0856bce7d5cc200a47f943e8fb738b254e44df8a421a060b9773331a479bea5b04c01c930d11ee93196ac8e61105640efcc60b65fb8e1c38ca87f28cf59e463f'
         '3495843007df14961bac31055c09465c5ebdbe9560e1a8e952b0df829389e669aa2c2e2046982d21f504ed5cbf103648ad33f56ffa18a729b9b4754caa6ac6d9'
         '1a4dcd65b1694c4b8133524b27200c74e9ce914efb03646dde27505c87f107a1d4b5129ef43f41016dbe9fc69ef98e39d46372c87129dc1f5ccf8057991b1e06')
 
