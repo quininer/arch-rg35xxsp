@@ -1,0 +1,53 @@
+# Maintainer: quininer
+#
+# Slint application launcher for the Anbernic RG35XX SP.
+
+pkgname=gameshell-git
+pkgver=0.1.0.r21.g4545b06
+pkgrel=1
+pkgdesc='Slint application launcher for the Anbernic RG35XX SP'
+url='https://github.com/quininer/gameshell'
+arch=(aarch64)
+# Upstream does not currently include a license file.
+license=(custom)
+makedepends=(
+  git
+  rust
+)
+depends=(
+  fontconfig
+  freetype2
+  gcc-libs
+  wayland
+  libxkbcommon
+  mesa
+)
+options=(
+  !debug
+)
+
+_giturl=${GAMESHELL_GIT_URL:-https://github.com/quininer/gameshell.git}
+source=("gameshell::git+${_giturl}")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$srcdir/gameshell"
+  local basever
+  basever=$(sed -n 's/^version = "\(.*\)"$/\1/p' launcher/Cargo.toml)
+  printf '%s.r%s.g%s\n' "$basever" \
+    "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd "$srcdir/gameshell"
+  cargo build --release --locked
+}
+
+package() {
+  cd "$srcdir/gameshell"
+  local target_dir=${CARGO_TARGET_DIR:-target}
+  install -Dm755 "$target_dir/release/gameshell-launcher" \
+    "$pkgdir/usr/bin/gameshell-launcher"
+}
+
+# vim:set ts=2 sts=2 sw=2 et:

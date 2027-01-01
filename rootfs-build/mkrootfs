@@ -20,7 +20,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from package_files import LOCAL_PKGS
+from package_files import local_pkgs
 
 B = Path(__file__).resolve().parent
 WS = B.parent
@@ -174,7 +174,11 @@ REPO_PKGS = [
 
 # device packages built locally; installed in one transaction so that
 # rocknix-joypad's dependency on linux-rg35xxsp resolves
-for f in LOCAL_PKGS:
+try:
+    local_packages = local_pkgs()
+except FileNotFoundError as e:
+    die(str(e))
+for f in local_packages:
     if not f.is_file():
         die(f"missing local package: {f}")
 
@@ -233,7 +237,7 @@ try:
     self_bind = True
 
     run("pacstrap", "-K", "-c", "-C", conf.name, "-M", ROOTFS, *REPO_PKGS)
-    run("pacstrap", "-K", "-c", "-C", conf.name, "-M", "-U", ROOTFS, *LOCAL_PKGS)
+    run("pacstrap", "-K", "-c", "-C", conf.name, "-M", "-U", ROOTFS, *local_packages)
 
     # Arch Wiki: configure the new system inside arch-chroot. -r keeps the
     # host resolv.conf from being bind-mounted over the target's symlink.

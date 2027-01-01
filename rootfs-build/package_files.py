@@ -24,3 +24,16 @@ QUIRKS_PKG = package_path("rg35xxsp-quirks", "rg35xxsp-quirks", "1", "8")
 KEYMAP_PKG = package_path("rg35xxsp-keymap", "rg35xxsp-keymap", "1", "1")
 
 LOCAL_PKGS = [KERNEL_PKG, DTB_PKG, JOYPAD_PKG, UBOOT_PKG, QUIRKS_PKG, KEYMAP_PKG]
+
+
+def local_pkgs():
+    packages = list(LOCAL_PKGS)
+    gameshell_packages = list(
+        (WS / "gameshell-git").glob("gameshell-git-*-aarch64.pkg.tar.zst")
+    )
+    if not gameshell_packages:
+        raise FileNotFoundError(
+            "missing local package: gameshell-git (build it first)"
+        )
+    packages.append(max(gameshell_packages, key=lambda path: path.stat().st_mtime))
+    return packages

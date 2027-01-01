@@ -13,16 +13,20 @@ Arch Linux ARM (aarch64) for the Anbernic RG35XX SP handheld
 | `rocknix-joypad/`           | ROCKNIX ADC joypad driver (out-of-tree kernel module) |
 | `rg35xxsp-quirks/`          | device quirks and tuning (WiFi probe retry, perf)    |
 | `rg35xxsp-keymap/`          | uinput daemon: built-in gamepad buttons as keys      |
+| `gameshell-git/`            | Slint application launcher (Git version)             |
 | `rootfs-build/`             | rootfs and SD card image build                        |
 
 ## Build
 
 Build the device packages first (aarch64 host), in `linux-rg35xxsp/`,
 `u-boot-rg35xxsp/`, `rocknix-joypad/`, `rg35xxsp-quirks/`,
-`rg35xxsp-keymap/`:
+`rg35xxsp-keymap/`, `gameshell-git/`:
 
     makepkg -s     # the kernel additionally needs -C (cleanbuild), see
                    # linux-rg35xxsp/README.md
+
+`gameshell-git` tracks the upstream Git repository. For an offline build from
+the sibling checkout, set `GAMESHELL_GIT_URL` to its `file://` URL.
 
 Then build the rootfs and image:
 
