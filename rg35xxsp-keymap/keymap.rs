@@ -47,32 +47,32 @@ const BTN_DPAD_RIGHT: u16 = 0x223;
 
 const KEY_ESC: u16 = 1;
 const KEY_BACKSPACE: u16 = 14;
-const KEY_Q: u16 = 16;
-const KEY_W: u16 = 17;
-const KEY_E: u16 = 18;
-const KEY_R: u16 = 19;
 const KEY_ENTER: u16 = 28;
-const KEY_A: u16 = 30;
-const KEY_S: u16 = 31;
+const KEY_LEFTCTRL: u16 = 29;
+const KEY_LEFTSHIFT: u16 = 42;
 const KEY_SPACE: u16 = 57;
+const KEY_F1: u16 = 59;
+const KEY_F2: u16 = 60;
 const KEY_HOME: u16 = 102;
+const KEY_END: u16 = 107;
 const KEY_UP: u16 = 103;
 const KEY_LEFT: u16 = 105;
 const KEY_RIGHT: u16 = 106;
 const KEY_DOWN: u16 = 108;
+const KEY_LEFTMETA: u16 = 125;
 
 const MAP: &[(u16, u16)] = &[
     (BTN_EAST, KEY_ENTER), // A
     (BTN_SOUTH, KEY_ESC), // B
     (BTN_NORTH, KEY_BACKSPACE), // X
     (BTN_WEST, KEY_SPACE), // Y
-    (BTN_MODE, KEY_HOME), // F
-    (BTN_SELECT, KEY_A),
-    (BTN_START, KEY_S),
-    (BTN_TL, KEY_Q), // L1
-    (BTN_TL2, KEY_W), // L2
-    (BTN_TR, KEY_R), // R1
-    (BTN_TR2, KEY_E), // R2
+    (BTN_MODE, KEY_LEFTMETA), // F -> Mod
+    (BTN_SELECT, KEY_F1),
+    (BTN_START, KEY_F2),
+    (BTN_TL, KEY_LEFTCTRL), // L1
+    (BTN_TL2, KEY_HOME), // L2
+    (BTN_TR, KEY_LEFTSHIFT), // R1
+    (BTN_TR2, KEY_END), // R2
     (BTN_DPAD_UP, KEY_UP),
     (BTN_DPAD_DOWN, KEY_DOWN),
     (BTN_DPAD_LEFT, KEY_LEFT),
