@@ -12,19 +12,14 @@ set_dac() {
     fi
 }
 
-# The RTL8821CS does not reliably survive suspend; ROCKNIX reloads the
-# module around sleep and restarts iwd afterwards.
+# Rocknix-style Wi-Fi suspend handling: rfkill the interface around
+# suspend so iwd reconnects after resume.
 wifi_suspend() {
-    systemctl stop iwd || true
-    modprobe -r rtw88_8821cs 2>/dev/null || true
+    rfkill block wifi
 }
 
 wifi_resume() {
-    for _ in 1 2 3; do
-        modprobe rtw88_8821cs 2>/dev/null && break
-        sleep 1
-    done
-    systemctl restart iwd || true
+    rfkill unblock wifi
 }
 
 case "${1:-}" in
