@@ -87,7 +87,8 @@ Flash with `dd` (or balenaEtcher) and boot.
   GPU devfreq cap 600 MHz by default (`GPU_OVERCLOCK=1` selects 648 MHz),
   CPU boost off by default (`TURBO_MODE=1` enables it), THP, glibc and
   ROCKNIX-style VM/KSM low-memory tuning, second SD card slot
-  (`mmcblk1p1`) auto-mounted at `/mnt`
+  (`mmcblk1p1`) auto-mounted at `/mnt` (mount point, owner and
+  per-filesystem options configurable in `/etc/default/rg35xxsp-sdcard`)
 - `rg35xxsp-keymap`: uinput daemon remapping the built-in gamepad's
   `BTN_*` buttons (which cannot travel the Wayland keyboard path) to
   plain `KEY_*` keys, so ordinary apps receive them as key presses

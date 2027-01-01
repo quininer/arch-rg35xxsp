@@ -3,11 +3,17 @@
 # Invoked by rg35xxsp-sdcard.service; the udev worker that sees the card
 # cannot mount itself (PrivateMounts sandbox), so the rule pulls in the
 # service instead.
+#
+# Tunables: /etc/default/rg35xxsp-sdcard.
 
 set -eu
 
+if [ -r /etc/default/rg35xxsp-sdcard ]; then
+	. /etc/default/rg35xxsp-sdcard
+fi
+
 dev=/dev/mmcblk1p1
-mnt=/mnt
+mnt=${SDCARD_MOUNT_POINT:-/mnt}
 
 case "$1" in
 mount)
@@ -17,19 +23,24 @@ mount)
 	fi
 
 	fs=$(blkid -s TYPE -o value "$dev" 2>/dev/null || true)
-	mkdir -p "$mnt"
 	case "$fs" in
-	vfat)
-		# uid/gid: the default user; iocharset: UTF-8 file names.
-		mount -o uid=1000,gid=1000,iocharset=utf8 "$dev" "$mnt"
-		;;
-	exfat)
-		mount -o uid=1000,gid=1000 "$dev" "$mnt"
-		;;
-	ntfs)
-		mount -t ntfs3 -o uid=1000,gid=1000 "$dev" "$mnt"
-		;;
+	vfat) extra=${SDCARD_VFAT_OPTIONS-} ;;
+	exfat) extra=${SDCARD_EXFAT_OPTIONS-} ;;
+	ntfs) extra=${SDCARD_NTFS_OPTIONS-} ;;
+	*) exit 0 ;;
 	esac
+
+	opts="uid=${SDCARD_UID:-1000},gid=${SDCARD_GID:-1000}"
+	if [ -n "$extra" ]; then
+		opts="$opts,$extra"
+	fi
+
+	mkdir -p "$mnt"
+	if [ "$fs" = ntfs ]; then
+		mount -t ntfs3 -o "$opts" "$dev" "$mnt"
+	else
+		mount -o "$opts" "$dev" "$mnt"
+	fi
 	;;
 umount)
 	umount "$mnt" 2>/dev/null || umount -l "$mnt" 2>/dev/null || true
