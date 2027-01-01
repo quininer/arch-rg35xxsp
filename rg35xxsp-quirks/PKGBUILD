@@ -17,11 +17,12 @@
 pkgbase=rg35xxsp-quirks
 pkgname=($pkgbase)
 pkgver=1
-pkgrel=4
+pkgrel=5
 pkgdesc='Device quirks and tuning for the Anbernic RG35XX SP (Allwinner H700)'
 url='https://github.com/ROCKNIX/distribution'
 arch=(aarch64)
 license=(GPL-2.0-only)
+backup=(etc/default/rg35xxsp)
 depends=(
   # the WiFi powersave rule runs iw
   iw
@@ -45,6 +46,7 @@ source=(
   rg35xxsp-turbo-mode
   rg35xxsp-suspend
   rg35xxsp-sleep.conf
+  rg35xxsp.conf
 )
 b2sums=('9323e6333de3a42c5b52d81e9a4cc7999e5852baed38a926bbcac244714099e17a4286931c25a8fd18c6199a65ba4de9392097fe1dfa8c2d6b534e561f2dded8'
         '24b11a8e615404efdcb4bdd08436f43195223daa5d726b1b2eb8fdb9739ab3f5891eae9962a7073dcb09bbdb1e93aa2feaf536c70bb35f164367db101bfd6617'
@@ -58,7 +60,8 @@ b2sums=('9323e6333de3a42c5b52d81e9a4cc7999e5852baed38a926bbcac244714099e17a42869
         'dc3f566ad7f3653d24c14c2da21c7a73bea58ea46d109c75b6abdb1233252ff8be6e88eb678050e6db94bc0c52a12dd5f5faaa721f9618c1de80639fd6dedecb'
         '6c1aff871320d015bfa45d1fdc224c000f64cf00840e6079c92ba4bb883c05e383ea13ddb11bc3c41a9ff11af343b914223d852a3efe00d93398ee4067f17a61'
         '576364cf715d5af4ee36651557724fa1903cfafc3e09bc001b54bcffed2eceb156d06fced89416464a42cb921aeca7f28f4d884d0c42f47e3adafb7267ee0dd5'
-        '3495843007df14961bac31055c09465c5ebdbe9560e1a8e952b0df829389e669aa2c2e2046982d21f504ed5cbf103648ad33f56ffa18a729b9b4754caa6ac6d9')
+        '3495843007df14961bac31055c09465c5ebdbe9560e1a8e952b0df829389e669aa2c2e2046982d21f504ed5cbf103648ad33f56ffa18a729b9b4754caa6ac6d9'
+        '1a4dcd65b1694c4b8133524b27200c74e9ce914efb03646dde27505c87f107a1d4b5129ef43f41016dbe9fc69ef98e39d46372c87129dc1f5ccf8057991b1e06')
 
 build() {
   # nothing to compile
@@ -92,6 +95,8 @@ package() {
       "$pkgdir/usr/lib/systemd/system-sleep/rg35xxsp"
   install -Dm644 "$srcdir/rg35xxsp-sleep.conf" \
       "$pkgdir/usr/lib/systemd/sleep.conf.d/rg35xxsp.conf"
+  install -Dm644 "$srcdir/rg35xxsp.conf" \
+      "$pkgdir/etc/default/rg35xxsp"
 }
 
 # vim:set ts=2 sts=2 sw=2 et:
