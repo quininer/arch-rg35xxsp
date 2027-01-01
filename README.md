@@ -78,7 +78,13 @@ Flash with `dd` (or balenaEtcher) and boot.
   is enabled with its package)
 - device quirks (`rg35xxsp-quirks`): RTL8821CS WiFi probe retry and
   power-save-off rule, panfrost copy-image workaround, cpufreq `schedutil`,
-  GPU devfreq cap 648 MHz, THP and glibc low-memory tuning
+  GPU devfreq cap 600 MHz by default (`GPU_OVERCLOCK=1` selects 648 MHz),
+  CPU boost off by default (`TURBO_MODE=1` enables it), THP, glibc and
+  ROCKNIX-style VM/KSM low-memory tuning
 - system suspend: PSCI `SYSTEM_SUSPEND` runs an SRAM stub embedded in
   the bootloader's BL31 (DRAM keeps its contents across suspend)
+- H700 suspend defaults to `mem`; the sleep hook mutes the DAC, turns off
+  the LEDs, and restores the USB gadget after resume (`alsa-utils` provides
+  `amixer`). ROCKNIX's H700 `audiolatency=64` is a RetroArch setting; this
+  image does not ship RetroArch, so no RetroArch configuration is generated
 - `LANG=en_US.UTF-8`, machine-id generated on first boot

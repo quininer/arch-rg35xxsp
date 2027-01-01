@@ -1,0 +1,49 @@
+#!/bin/sh
+set -u
+
+write_led() {
+    [ -w "$1" ] || return 0
+    printf '%s\n' "$2" > "$1"
+}
+
+set_dac() {
+    if command -v amixer >/dev/null 2>&1; then
+        amixer -c0 sset DAC "$1" >/dev/null 2>&1 || true
+    fi
+}
+
+case "${1:-}" in
+pre)
+    set_dac off
+    write_led /sys/class/leds/green:power/brightness 0
+    write_led /sys/class/leds/red:status/brightness 0
+    ;;
+post)
+    set_dac on
+    write_led /sys/class/leds/green:power/brightness 1
+    write_led /sys/class/leds/red:status/brightness 0
+
+    udc=
+    for path in /sys/class/udc/*; do
+        [ -e "$path" ] || continue
+        udc=${path##*/}
+        break
+    done
+    gadget=
+    for path in /sys/kernel/config/usb_gadget/*; do
+        [ -d "$path" ] || continue
+        gadget=$path
+        break
+    done
+    if [ -n "$udc" ] && [ -n "$gadget" ] &&
+       [ "$(cat "${gadget}/UDC" 2>/dev/null)" = "$udc" ] &&
+       [ "$(cat "/sys/class/udc/${udc}/state" 2>/dev/null)" = "not attached" ] &&
+       [ -w "${gadget}/UDC" ]; then
+        sleep 3
+        printf '\n' > "${gadget}/UDC"
+        sleep 1
+        printf '%s\n' "$udc" > "${gadget}/UDC"
+    fi
+    ;;
+esac
+exit 0

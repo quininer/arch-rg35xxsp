@@ -20,6 +20,6 @@ DTB_PKG = package_path(
 )
 JOYPAD_PKG = package_path("rocknix-joypad", "rocknix-joypad", "ac1be0f", "2")
 UBOOT_PKG = package_path("u-boot-rg35xxsp", "u-boot-rg35xxsp", "2026.01", "2")
-QUIRKS_PKG = package_path("rg35xxsp-quirks", "rg35xxsp-quirks", "1", "3")
+QUIRKS_PKG = package_path("rg35xxsp-quirks", "rg35xxsp-quirks", "1", "4")
 
 LOCAL_PKGS = [KERNEL_PKG, DTB_PKG, JOYPAD_PKG, UBOOT_PKG, QUIRKS_PKG]

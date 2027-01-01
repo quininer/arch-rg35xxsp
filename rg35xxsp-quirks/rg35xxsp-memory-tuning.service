@@ -1,0 +1,12 @@
+[Unit]
+Description=Apply RG35XXSP memory tuning
+Wants=rg35xxsp-zram.service
+After=rg35xxsp-zram.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/rg35xxsp-quirks/memory-tuning
+
+[Install]
+WantedBy=multi-user.target

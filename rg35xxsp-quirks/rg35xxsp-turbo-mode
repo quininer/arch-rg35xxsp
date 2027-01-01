@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+if [ -r /etc/default/rg35xxsp ]; then
+    . /etc/default/rg35xxsp
+fi
+
+boost=/sys/devices/system/cpu/cpufreq/boost
+if [ "${TURBO_MODE:-0}" = 1 ]; then
+    enabled=1
+else
+    enabled=0
+fi
+
+if [ -w "$boost" ]; then
+    printf '%s\n' "$enabled" > "$boost"
+fi

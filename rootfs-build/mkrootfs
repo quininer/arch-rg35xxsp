@@ -155,6 +155,8 @@ REPO_PKGS = [
     "mesa",
     "upower",
     "dbus",
+    # ALSA controls for the H700 suspend hook
+    "alsa-utils",
     # Noto fonts and the niri Wayland compositor for the device UI
     "noto-fonts",
     "noto-fonts-cjk",

@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+if [ -r /etc/default/rg35xxsp ]; then
+    . /etc/default/rg35xxsp
+fi
+
+gpu_freq=/sys/devices/platform/soc/1800000.gpu/devfreq/1800000.gpu
+if [ "${GPU_OVERCLOCK:-0}" = 1 ]; then
+    max_freq=648000000
+else
+    max_freq=600000000
+fi
+
+if [ -w "${gpu_freq}/max_freq" ]; then
+    printf '%s\n' "$max_freq" > "${gpu_freq}/max_freq"
+fi

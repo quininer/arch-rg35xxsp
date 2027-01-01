@@ -1,4 +1,4 @@
 # schedutil paces frames better than ondemand under light load
-ACTION=="add", SUBSYSTEM=="cpufreq", KERNEL=="policy0", ATTR{scaling_governor}="schedutil"
-# Mali-G31 GPU: raise the devfreq cap from 600 to 648 MHz
-ACTION=="add", SUBSYSTEM=="devfreq", KERNEL=="1800000.gpu", ATTR{max_freq}="648000000"
+ACTION=="add", SUBSYSTEM=="cpufreq", KERNEL=="policy0", ATTR{scaling_governor}="schedutil", RUN+="/usr/lib/rg35xxsp-quirks/turbo-mode"
+# Mali-G31 GPU: apply the configurable 600/648 MHz devfreq cap
+ACTION=="add", SUBSYSTEM=="devfreq", KERNEL=="1800000.gpu", RUN+="/usr/lib/rg35xxsp-quirks/gpu-overclock"

@@ -113,6 +113,13 @@ EOF
 chown gamer:gamer /home/gamer/.bash_profile
 chmod 644 /home/gamer/.bash_profile
 
+# GPU overclock and CPU boost default to off, matching ROCKNIX H700.
+install -dm755 /etc/default
+cat > /etc/default/rg35xxsp <<'EOF'
+GPU_OVERCLOCK=0
+TURBO_MODE=0
+EOF
+
 # zram0: disksize is 25% of RAM; mem_limit and lz4 follow ROCKNIX H700.
 install -dm755 /usr/local/bin
 cat > /usr/local/bin/rg35xxsp-zram <<'EOF'
@@ -160,4 +167,4 @@ RemainAfterExit=yes
 [Install]
 WantedBy=swap.target
 EOF
-systemctl enable rg35xxsp-zram.service
+systemctl enable rg35xxsp-zram.service rg35xxsp-memory-tuning.service

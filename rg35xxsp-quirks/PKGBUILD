@@ -8,14 +8,16 @@
 #   boots; rebind the driver after boot when it did
 # - panfrost: Mali-G31 has no blitter for tiled texture copies; hiding the
 #   copy-image extensions steers emulators onto GPU blit paths
-# - cpufreq schedutil, and the Mali-G31 devfreq cap raised 600 -> 648 MHz
+# - cpufreq schedutil; GPU cap defaults to 600 MHz, optional 648 MHz
 # - THP defrag/shmem tuning and glibc hugepage malloc off for 1 GB of RAM
 # - WiFi power save off (RTL8821C drops connections with it enabled)
+# - ROCKNIX-style VM/KSM tuning and configurable GPU overclock/CPU boost
+# - H700 suspend defaults, DAC mute, LED and USB gadget recovery
 
 pkgbase=rg35xxsp-quirks
 pkgname=($pkgbase)
 pkgver=1
-pkgrel=3
+pkgrel=4
 pkgdesc='Device quirks and tuning for the Anbernic RG35XX SP (Allwinner H700)'
 url='https://github.com/ROCKNIX/distribution'
 arch=(aarch64)
@@ -23,6 +25,7 @@ license=(GPL-2.0-only)
 depends=(
   # the WiFi powersave rule runs iw
   iw
+  alsa-utils
 )
 options=(
   !debug
@@ -36,14 +39,26 @@ source=(
   rg35xxsp-wlan0-powersave.rules
   rg35xxsp-thp.conf
   rg35xxsp-low-memory-tunables
+  rg35xxsp-memory-tuning
+  rg35xxsp-memory-tuning.service
+  rg35xxsp-gpu-overclock
+  rg35xxsp-turbo-mode
+  rg35xxsp-suspend
+  rg35xxsp-sleep.conf
 )
 b2sums=('9323e6333de3a42c5b52d81e9a4cc7999e5852baed38a926bbcac244714099e17a4286931c25a8fd18c6199a65ba4de9392097fe1dfa8c2d6b534e561f2dded8'
         '24b11a8e615404efdcb4bdd08436f43195223daa5d726b1b2eb8fdb9739ab3f5891eae9962a7073dcb09bbdb1e93aa2feaf536c70bb35f164367db101bfd6617'
         '88a2d03ab95d1522daf69810bdf723375da47518ed631fd2d072549bf43e0ecf61924db99458561dffb4c409e34a9114e309e46997b11f075cfbc7c991ab0a4e'
-        'da7dcbd2430a614773eaa902d6756b1ac1ebdc02d3b84ab6e17be0e0e443b701aa082df3af0508380f30d82d27692f8af77b2d83fe6f82e843b56b6bb75605a9'
+        'a9598a56a1f17318b6b4d83d11c2779f1c89b8b800eff1b22ec7c1f059acdc9e8721211ab9ad4df2fa40e37de289d54e9a6d5b8076bf5bdc09d63b728d397359'
         '49b5464a3e747d9ba9e9f7b0854b50d36a8f60ea04f401631f80922c935bfca43e4a2786b24ac7751e8f023e63efca84020a1d13772592874569542d7eb3fbfd'
         'f1ef4e57e6e9b831b5404390e954d20d7662af4e9231f6dc26fc6fd23414be7b677fac408cd26006fce109f79814236e2fd9ac179c67a12945b87c9d81edb9d6'
-        '372af7c9947e71df57fa67c56124403b9343c62d809423c53719358d27dae0023043c10190c9bacafaa2f703a3c2f2218a7baaec0ede605de9dcf79d7e3bdf48')
+        '372af7c9947e71df57fa67c56124403b9343c62d809423c53719358d27dae0023043c10190c9bacafaa2f703a3c2f2218a7baaec0ede605de9dcf79d7e3bdf48'
+        '1e9b30e9945ecfae9068cf8707ad1b0bb1a2b789f7ec73bbc81bbd0ba46de775f753de1d7b668588e5ba25b96d908e892c307d5a1521e8e7cfd4bff7d6f20fdd'
+        '57ab1d9b5d1ffd7f05ef03f9522eac7f051d766a96f65dd63082447975734a0041a4a7ba3a918cc4f1a30de86c7535e357031e2bf2d1f1defd02ce709da150c9'
+        'dc3f566ad7f3653d24c14c2da21c7a73bea58ea46d109c75b6abdb1233252ff8be6e88eb678050e6db94bc0c52a12dd5f5faaa721f9618c1de80639fd6dedecb'
+        '6c1aff871320d015bfa45d1fdc224c000f64cf00840e6079c92ba4bb883c05e383ea13ddb11bc3c41a9ff11af343b914223d852a3efe00d93398ee4067f17a61'
+        '576364cf715d5af4ee36651557724fa1903cfafc3e09bc001b54bcffed2eceb156d06fced89416464a42cb921aeca7f28f4d884d0c42f47e3adafb7267ee0dd5'
+        '3495843007df14961bac31055c09465c5ebdbe9560e1a8e952b0df829389e669aa2c2e2046982d21f504ed5cbf103648ad33f56ffa18a729b9b4754caa6ac6d9')
 
 build() {
   # nothing to compile
@@ -65,6 +80,18 @@ package() {
       "$pkgdir/usr/lib/tmpfiles.d/rg35xxsp-thp.conf"
   install -Dm755 "$srcdir/rg35xxsp-low-memory-tunables" \
       "$pkgdir/usr/lib/systemd/system-environment-generators/90-rg35xxsp-low-memory"
+  install -Dm755 "$srcdir/rg35xxsp-memory-tuning" \
+      "$pkgdir/usr/lib/rg35xxsp-quirks/memory-tuning"
+  install -Dm644 "$srcdir/rg35xxsp-memory-tuning.service" \
+      "$pkgdir/usr/lib/systemd/system/rg35xxsp-memory-tuning.service"
+  install -Dm755 "$srcdir/rg35xxsp-gpu-overclock" \
+      "$pkgdir/usr/lib/rg35xxsp-quirks/gpu-overclock"
+  install -Dm755 "$srcdir/rg35xxsp-turbo-mode" \
+      "$pkgdir/usr/lib/rg35xxsp-quirks/turbo-mode"
+  install -Dm755 "$srcdir/rg35xxsp-suspend" \
+      "$pkgdir/usr/lib/systemd/system-sleep/rg35xxsp"
+  install -Dm644 "$srcdir/rg35xxsp-sleep.conf" \
+      "$pkgdir/usr/lib/systemd/sleep.conf.d/rg35xxsp.conf"
 }
 
 # vim:set ts=2 sts=2 sw=2 et:
