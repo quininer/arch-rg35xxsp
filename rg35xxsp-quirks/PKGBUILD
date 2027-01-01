@@ -14,11 +14,12 @@
 # - ROCKNIX-style VM/KSM tuning and configurable GPU overclock/CPU boost
 # - H700 suspend defaults, DAC mute, LED, rfkill Wi-Fi suspend handling and
 #   USB gadget recovery
+# - second SD card slot (mmcblk1p1) auto-mounted at /mnt
 
 pkgbase=rg35xxsp-quirks
 pkgname=($pkgbase)
 pkgver=1
-pkgrel=8
+pkgrel=10
 pkgdesc='Device quirks and tuning for the Anbernic RG35XX SP (Allwinner H700)'
 url='https://github.com/ROCKNIX/distribution'
 arch=(aarch64)
@@ -49,6 +50,9 @@ source=(
   rg35xxsp-turbo-mode
   rg35xxsp-suspend
   rg35xxsp-sleep.conf
+  rg35xxsp-sdcard-mount
+  rg35xxsp-sdcard.rules
+  rg35xxsp-sdcard.service
   rg35xxsp.conf
 )
 b2sums=('9323e6333de3a42c5b52d81e9a4cc7999e5852baed38a926bbcac244714099e17a4286931c25a8fd18c6199a65ba4de9392097fe1dfa8c2d6b534e561f2dded8'
@@ -64,6 +68,9 @@ b2sums=('9323e6333de3a42c5b52d81e9a4cc7999e5852baed38a926bbcac244714099e17a42869
         '6c1aff871320d015bfa45d1fdc224c000f64cf00840e6079c92ba4bb883c05e383ea13ddb11bc3c41a9ff11af343b914223d852a3efe00d93398ee4067f17a61'
         '5324666e8163170e655f3196cf5136e4ebb7c222ca322c81a2b4b7803e300a8dbfa0bfd1d31ba3d9c4a82db639bd212c639a991ff64943d058097ab7dc4c9a42'
         '3495843007df14961bac31055c09465c5ebdbe9560e1a8e952b0df829389e669aa2c2e2046982d21f504ed5cbf103648ad33f56ffa18a729b9b4754caa6ac6d9'
+        'fc7d608f588dd9ae3e712772a77d91223c31dc74741966071189646661263f0f213693bc22107077f2b6c01c263d501f5a1449f04d69d77f0382558ef358fc50'
+        '8d8ee850609bfbea5d6f7711e94f204b8524aeb81ad526da5a541d2c0ad16e4a670b72ed70134963aec85db2a50d8ad60eba9f3423f8702939ec8ca39ae76ba6'
+        'bb3a907063233e014bbf46e52f0c4e1e3bd0d40fa84b34859ff106daa765558166f3afdefb2fd5b7bff07bce98af95e1a64ed4b56fc61b43cf4e05173faa767f'
         '1a4dcd65b1694c4b8133524b27200c74e9ce914efb03646dde27505c87f107a1d4b5129ef43f41016dbe9fc69ef98e39d46372c87129dc1f5ccf8057991b1e06')
 
 build() {
@@ -98,6 +105,12 @@ package() {
       "$pkgdir/usr/lib/systemd/system-sleep/rg35xxsp"
   install -Dm644 "$srcdir/rg35xxsp-sleep.conf" \
       "$pkgdir/usr/lib/systemd/sleep.conf.d/rg35xxsp.conf"
+  install -Dm755 "$srcdir/rg35xxsp-sdcard-mount" \
+      "$pkgdir/usr/lib/rg35xxsp-quirks/sdcard-mount"
+  install -Dm644 "$srcdir/rg35xxsp-sdcard.rules" \
+      "$pkgdir/usr/lib/udev/rules.d/90-rg35xxsp-sdcard.rules"
+  install -Dm644 "$srcdir/rg35xxsp-sdcard.service" \
+      "$pkgdir/usr/lib/systemd/system/rg35xxsp-sdcard.service"
   install -Dm644 "$srcdir/rg35xxsp.conf" \
       "$pkgdir/etc/default/rg35xxsp"
 }

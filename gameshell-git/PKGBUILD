@@ -3,7 +3,7 @@
 # Slint application launcher for the Anbernic RG35XX SP.
 
 pkgname=gameshell-git
-pkgver=0.1.0.r26.g0a15dc1
+pkgver=0.1.0.r28.g4077289
 pkgrel=1
 pkgdesc='Slint application launcher for the Anbernic RG35XX SP'
 url='https://github.com/quininer/gameshell'

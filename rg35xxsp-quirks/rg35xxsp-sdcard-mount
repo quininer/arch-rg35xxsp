@@ -1,0 +1,37 @@
+#!/bin/sh
+# Mount or unmount the second SD card slot (mmcblk1p1) at /mnt.
+# Invoked by rg35xxsp-sdcard.service; the udev worker that sees the card
+# cannot mount itself (PrivateMounts sandbox), so the rule pulls in the
+# service instead.
+
+set -eu
+
+dev=/dev/mmcblk1p1
+mnt=/mnt
+
+case "$1" in
+mount)
+	# Repeated events must not fail on an already-mounted card.
+	if mountpoint -q "$mnt"; then
+		exit 0
+	fi
+
+	fs=$(blkid -s TYPE -o value "$dev" 2>/dev/null || true)
+	mkdir -p "$mnt"
+	case "$fs" in
+	vfat)
+		# uid/gid: the default user; iocharset: UTF-8 file names.
+		mount -o uid=1000,gid=1000,iocharset=utf8 "$dev" "$mnt"
+		;;
+	exfat)
+		mount -o uid=1000,gid=1000 "$dev" "$mnt"
+		;;
+	ntfs)
+		mount -t ntfs3 -o uid=1000,gid=1000 "$dev" "$mnt"
+		;;
+	esac
+	;;
+umount)
+	umount "$mnt" 2>/dev/null || umount -l "$mnt" 2>/dev/null || true
+	;;
+esac

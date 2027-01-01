@@ -1,0 +1,4 @@
+# Mount the second SD card slot (mmcblk1p1) at /mnt when the card appears.
+# The udev worker cannot mount (PrivateMounts), so pull in the service
+# instead; the service BindsTo the device unit to unmount on removal.
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="mmcblk1p1", TAG+="systemd", ENV{SYSTEMD_WANTS}+="rg35xxsp-sdcard.service"
