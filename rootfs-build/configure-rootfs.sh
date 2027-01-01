@@ -14,6 +14,7 @@ EOF
 # default user: gamer, no password. uid/gid 1000 are pinned for the image.
 groupadd -g 1000 gamer
 useradd -m -u 1000 -g 1000 -N -s /bin/bash gamer
+usermod -aG wheel gamer
 passwd -d gamer
 chmod 700 /home/gamer
 
