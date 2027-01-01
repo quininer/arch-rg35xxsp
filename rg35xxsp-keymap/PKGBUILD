@@ -8,7 +8,7 @@
 
 pkgname=rg35xxsp-keymap
 pkgver=1
-pkgrel=2
+pkgrel=3
 pkgdesc='Remap RG35XX SP gamepad buttons to keyboard keys via uinput'
 url='https://github.com/ROCKNIX/distribution'
 arch=(aarch64)
@@ -24,7 +24,7 @@ source=(
   rg35xxsp-keymap.service
 )
 b2sums=('660c385f6278df9357e74e6b69818b3434218c00880eacbff27a6c752e52ccd57029aa5743772ce8f6fc32e764f22a1c3094b883f287fd4cbfe1783a2b8e61bd'
-        '7f5f9782d25bc2071df77ed7e9ca47c9012321ac396650191ff68628f29e0e4655cadcf0b5a8c7f4feb245710d2208e0e389cef6a5baec9957683b50d900570d'
+        'aa5da2a05018383339d5c073192367885a4c36476b49f0394d81a191d1649e5f6fd619b015b7a51a84d9dff9b0c7dcef9288c28e69995c63abc0d9828dcc3094'
         'f2afad71190b51d278b4df1ecefd7c90c10f42d2784a89b802771b1e41c816e509c92c7085b0389788bb92dafe611ef6a8a2c5292edc8219546771ce2f6b9827')
 
 build() {

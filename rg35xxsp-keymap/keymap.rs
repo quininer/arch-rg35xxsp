@@ -29,10 +29,12 @@ const SYN_REPORT: libc::c_ushort = 0x00;
 const BUS_USB: libc::c_ushort = 0x03;
 
 // evdev codes reported by the joypad (see the rg35xx-2024 device tree).
+// The device tree's X/Y labels are swapped relative to the SP's silkscreen:
+// the button printed X emits BTN_WEST and the one printed Y emits BTN_NORTH.
 const BTN_SOUTH: u16 = 0x130; // B
 const BTN_EAST: u16 = 0x131; // A
-const BTN_NORTH: u16 = 0x133; // X
-const BTN_WEST: u16 = 0x134; // Y
+const BTN_NORTH: u16 = 0x133; // Y
+const BTN_WEST: u16 = 0x134; // X
 const BTN_TL: u16 = 0x136; // L1
 const BTN_TR: u16 = 0x137; // R1
 const BTN_TL2: u16 = 0x138; // L2
@@ -64,8 +66,8 @@ const KEY_LEFTMETA: u16 = 125;
 const MAP: &[(u16, u16)] = &[
     (BTN_EAST, KEY_ENTER), // A
     (BTN_SOUTH, KEY_ESC), // B
-    (BTN_NORTH, KEY_BACKSPACE), // X
-    (BTN_WEST, KEY_SPACE), // Y
+    (BTN_NORTH, KEY_SPACE), // Y
+    (BTN_WEST, KEY_BACKSPACE), // X
     (BTN_MODE, KEY_LEFTMETA), // F -> Mod
     (BTN_SELECT, KEY_F1),
     (BTN_START, KEY_F2),

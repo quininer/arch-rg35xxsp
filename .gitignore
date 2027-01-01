@@ -7,3 +7,4 @@ pkg/
 *.patch.zst
 *.sig
 __pycache__/
+gameshell-git/gameshell/
