@@ -17,15 +17,23 @@ $name
 %VERSION%
 $ver
 
-%DESC%fake entry for offline makepkg builds
-%ARCH%aarch64
-%SIZE%0
-%PACKAGER%local
-%BUILDDATE%$ts
-%REASON%0
-%INSTALL_SCRIPT%
-%VALIDATION%
-%CHECKSUM%
+%DESC%
+fake entry for offline makepkg builds
+
+%ARCH%
+aarch64
+
+%SIZE%
+0
+
+%PACKAGER%
+local
+
+%BUILDDATE%
+$ts
+
+%REASON%
+0
 EOF
   echo "made: $name-$ver"
 }
