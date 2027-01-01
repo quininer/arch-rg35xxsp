@@ -25,9 +25,6 @@ from package_files import LOCAL_PKGS
 B = Path(__file__).resolve().parent
 WS = B.parent
 GNUPG_PRIVATE = ("secring.gpg", "private-keys-v1.d", "openpgp-revocs.d")
-# remove_private_keyring deletes the private key material but keeps the
-# public keyring; the agent sockets are not removed, so exclude them here.
-GNUPG_EXCLUDES = ["--exclude", "./etc/pacman.d/gnupg/S.*"]
 
 
 def die(msg):
@@ -77,6 +74,24 @@ def remove_private_keyring(gpgdir):
                 shutil.rmtree(path)
         except OSError as e:
             die(f"cannot remove {path}: {e}")
+    for path in gpgdir.glob("S.*"):
+        try:
+            path.unlink()
+        except OSError as e:
+            die(f"cannot remove {path}: {e}")
+
+
+def clean_pacman_cache(rootfs):
+    cache = rootfs / "var/cache/pacman/pkg"
+    if cache.is_symlink() or (cache.exists() and not cache.is_dir()):
+        die(f"pacman cache path is not a directory: {cache}")
+    if not cache.exists():
+        return
+    for path in cache.iterdir():
+        if path.is_symlink() or not path.is_dir():
+            path.unlink()
+        else:
+            shutil.rmtree(path)
 
 
 if os.geteuid() != 0:
@@ -141,7 +156,8 @@ REPO_PKGS = [
     "mesa",
     "upower",
     "dbus",
-    # CJK fonts and the niri Wayland compositor for the device UI
+    # Noto fonts and the niri Wayland compositor for the device UI
+    "noto-fonts",
     "noto-fonts-cjk",
     "niri",
 ]
@@ -241,9 +257,9 @@ try:
         print("warning: BUILD_SSHPUBKEY unset or not a file; the image "
               "will have no SSH login", file=sys.stderr)
 
-    # pacman-key needs its master key while installing packages; remove the
-    # private key material before archiving the target.
+    # Remove build-only key material and the package cache before archiving.
     remove_private_keyring(target_gpg)
+    clean_pacman_cache(ROOTFS)
 
 finally:
     cleanup_ok = True
@@ -264,7 +280,7 @@ archive_tmp.unlink(missing_ok=True)
 try:
     run("bsdtar", "--create", "--zstd", "--options",
         "compression-level=9", "--numeric-owner", "--xattrs", "--acls",
-        *GNUPG_EXCLUDES, "-f", archive_tmp, "-C", ROOTFS, ".")
+        "-f", archive_tmp, "-C", ROOTFS, ".")
     archive_tmp.replace(ARCHIVE)
     print(f"rootfs archive built at: {ARCHIVE}")
 finally:
